@@ -143,3 +143,20 @@ body {
   width: 100%;
   overflow-x: clip;
 }
+
+/* High-Contrast / Low-Vision Accessibility Mode */
+.high-contrast-mode {
+  filter: contrast(1.18);
+}
+
+.high-contrast-mode button,
+.high-contrast-mode input,
+.high-contrast-mode select,
+.high-contrast-mode textarea {
+  border-width: 2px !important;
+}
+
+.high-contrast-mode :focus-visible {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px !important;
+}

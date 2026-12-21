@@ -20,13 +20,22 @@ import {
   Scale, 
   TrendingUp, 
   Sparkles,
-  CalendarCheck
+  CalendarCheck,
+  Stethoscope,
+  HeartHandshake,
+  Droplets
 } from 'lucide-react';
 import { HealthAnalyticsService } from '../../services/healthAnalytics';
+import { MedicationSafetyService } from '../../services/medicationSafetyService';
 import { AITimelineQuery } from './AITimelineQuery';
 import { MedicineTracker } from '../medicine/MedicineTracker';
 import { AppointmentsManager } from './AppointmentsManager';
 import { VitalsAndBpManager } from './VitalsAndBpManager';
+import { DoctorVisitPrepModal } from './DoctorVisitPrepModal';
+import { CaregiverDigestModal } from './CaregiverDigestModal';
+import { VisitRecapModal } from './VisitRecapModal';
+import { GlucoseTracker } from './GlucoseTracker';
+import { LabAndVaccineLocker } from './LabAndVaccineLocker';
 
 interface HealthTimelineProps {
   history: CheckInRecord[];
@@ -48,6 +57,9 @@ export const HealthTimeline: React.FC<HealthTimelineProps> = ({
   );
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | 'all'>('30d');
   const [activeMetric, setActiveMetric] = useState<'bp' | 'energy_sleep' | 'meds' | 'weight'>('bp');
+  const [isDoctorPrepOpen, setIsDoctorPrepOpen] = useState<boolean>(false);
+  const [isDigestOpen, setIsDigestOpen] = useState<boolean>(false);
+  const [isVisitRecapOpen, setIsVisitRecapOpen] = useState<boolean>(false);
 
   // Filter history by time range
   const sortedHistory = [...history].sort(
@@ -98,6 +110,10 @@ export const HealthTimeline: React.FC<HealthTimelineProps> = ({
   );
 
   const trendInsights = HealthAnalyticsService.generateTrendInsights(history);
+  const correlations = React.useMemo(
+    () => MedicationSafetyService.buildHydrationCorrelations(history),
+    [history]
+  );
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16 animate-fadeIn">
@@ -125,6 +141,32 @@ export const HealthTimeline: React.FC<HealthTimelineProps> = ({
             <p className="text-slate-300 text-xs sm:text-sm max-w-xl">
               Track daily prescriptions, monitor blood pressure & pulse targets, review clinical doctor notes, and explore 30-day health trends.
             </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsDoctorPrepOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs sm:text-sm shadow-md transition-colors cursor-pointer"
+              >
+                <Stethoscope className="w-4 h-4" />
+                <span>Doctor Visit Prep (PDF)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDigestOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow-md transition-colors cursor-pointer"
+              >
+                <HeartHandshake className="w-4 h-4" />
+                <span>Caregiver Weekly Digest</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsVisitRecapOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs sm:text-sm shadow-md transition-colors cursor-pointer"
+              >
+                <span>🎙️ Visit Audio Recap</span>
+              </button>
+            </div>
           </div>
 
           {/* Key Metric Highlights */}
@@ -147,6 +189,21 @@ export const HealthTimeline: React.FC<HealthTimelineProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Hydration & Sleep Trigger Correlations */}
+      {correlations.length > 0 && (
+        <div className="bg-slate-900/90 border border-sky-500/30 rounded-2xl p-4 sm:p-5 space-y-2">
+          <p className="text-xs font-black uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+            <Droplets className="w-4 h-4" />
+            <span>Hydration & Trigger Correlations</span>
+          </p>
+          {correlations.map((c, idx) => (
+            <p key={idx} className="text-sm text-slate-200 font-medium">
+              <span className="font-black text-white">{c.factor}:</span> {c.finding}
+            </p>
+          ))}
+        </div>
+      )}
 
       {/* Category Sub-Tabs with Glowing Active Highlight */}
       <div className="bg-slate-900/90 rounded-2xl sm:rounded-3xl border border-slate-800 p-1.5 sm:p-2 shadow-xl flex items-center justify-center gap-2 max-w-4xl mx-auto flex-wrap sm:flex-nowrap">
@@ -545,6 +602,28 @@ export const HealthTimeline: React.FC<HealthTimelineProps> = ({
           <AITimelineQuery history={history} profile={profile} />
         </div>
       )}
+      <DoctorVisitPrepModal
+        isOpen={isDoctorPrepOpen}
+        onClose={() => setIsDoctorPrepOpen(false)}
+        history={history}
+        profile={profile}
+      />
+      <CaregiverDigestModal
+        isOpen={isDigestOpen}
+        onClose={() => setIsDigestOpen(false)}
+        history={history}
+        profile={profile}
+      />
+      <VisitRecapModal
+        isOpen={isVisitRecapOpen}
+        onClose={() => setIsVisitRecapOpen(false)}
+      />
+
+      {/* Blood Sugar (Glucose) & Lab/Vaccine Locker */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <GlucoseTracker />
+        <LabAndVaccineLocker />
+      </div>
     </div>
   );
 };

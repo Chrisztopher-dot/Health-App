@@ -17,6 +17,9 @@ export interface MedicationItem {
   instructions: string; // e.g. "Take with breakfast"
   timeOfDay: TimeOfDay;
   active?: boolean;
+  pillsRemaining?: number;
+  pillsPerDay?: number;
+  refillAlertDays?: number;
 }
 
 export interface MedicationLogEntry {
@@ -73,6 +76,7 @@ export interface CheckInRecord {
   symptoms: string[];
   symptomNotes?: string;
   weight?: number; // in lbs or kg
+  hydrationGlasses?: number; // glasses of water logged today (goal: 6-8)
   dailyNotes?: string;
   inputMode: 'standard' | 'conversational';
 }
@@ -135,6 +139,33 @@ export interface WellbeingAvatarState {
   theme?: WellbeingTheme;
 }
 
+export interface EmergencyContact {
+  id: string;
+  name: string;
+  relationship: string;
+  phone: string;
+}
+
+export interface PrimaryPhysician {
+  name: string;
+  phone: string;
+  clinic?: string;
+}
+
+export interface PharmacyInfo {
+  name: string;
+  phone: string;
+  address?: string;
+}
+
+export interface InsuranceInfo {
+  provider: string;
+  memberId: string;
+  groupId?: string;
+}
+
+export type AppLanguage = 'en' | 'es' | 'de' | 'zh';
+
 export interface UserProfile {
   name: string;
   age: number;
@@ -151,6 +182,17 @@ export interface UserProfile {
   voiceId?: string; // Specific browser voiceURI or voice name
   voicePitch?: number; // 0.8 to 1.2
   themeMode?: 'system' | 'dark' | 'light'; // 'system' is default
+  bloodType?: string;
+  allergies?: string[];
+  medicalConditions?: string[];
+  primaryPhysician?: PrimaryPhysician;
+  emergencyContacts?: EmergencyContact[];
+  city?: string;
+  zipCode?: string;
+  pharmacy?: PharmacyInfo;
+  insurance?: InsuranceInfo;
+  advanceDirectiveNote?: string;
+  language?: AppLanguage;
 }
 
 export type ReminderPriority = 'urgent' | 'less_urgent';
@@ -261,7 +303,8 @@ export type AppTab =
   | 'reminders' 
   | 'happenings' 
   | 'recipes' 
-  | 'scanner';
+  | 'scanner'
+  | 'wellness';
 
 export interface FoodIngredientItem {
   name: string;

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { UserProfile, MedicationItem, MedicationLogEntry, TimeOfDay } from '../../types/health';
 import { HealthStorageService } from '../../services/healthStorage';
 import { SpeechService } from '../../services/speechService';
+import { MedicationSafetyService } from '../../services/medicationSafetyService';
+import { PillBottleScannerModal } from './PillBottleScannerModal';
 import { 
   Pill, 
   ChevronLeft, 
@@ -108,6 +110,15 @@ export const MedicineTracker: React.FC<MedicineTrackerProps> = ({
   
   // Modals & State
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isBottleScannerOpen, setIsBottleScannerOpen] = useState<boolean>(false);
+  const [escalationEnabled, setEscalationEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('health_app_med_escalation_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [snoozeStatus, setSnoozeStatus] = useState<string | null>(null);
   const [editingMedication, setEditingMedication] = useState<MedicationItem | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
   const [aiVoiceFeedback, setAiVoiceFeedback] = useState<string | null>(null);
@@ -371,9 +382,140 @@ export const MedicineTracker: React.FC<MedicineTrackerProps> = ({
 
   const activeMedications = (profile.medications || []).filter((m) => m.active !== false);
 
+  const handleAdjustPills = (medId: string, delta: number) => {
+    const updated = (profile.medications || []).map((m) => {
+      if (m.id !== medId) return m;
+      const current = m.pillsRemaining ?? 30;
+      return { ...m, pillsRemaining: Math.max(0, current + delta) };
+    });
+    onUpdateProfile({ ...profile, medications: updated });
+  };
+
+  const trackedRefills = activeMedications
+    .map((med) => ({ med, info: MedicationSafetyService.getRefillInfo(med) }))
+    .filter(({ info }) => info.hasTracking);
+
+  const refillAlertCount = trackedRefills.filter(({ info }) => info.isRefillSoon || info.isOut).length;
+
   return (
     <div className="space-y-6 animate-fadeIn text-slate-100">
       
+      {/* Refill Countdown Strip */}
+      {trackedRefills.length > 0 && (
+        <div
+          className={`rounded-3xl p-4 sm:p-5 border shadow-lg space-y-3 ${
+            refillAlertCount > 0
+              ? 'bg-amber-950/30 border-amber-500/40'
+              : 'bg-slate-900/90 border-slate-800'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4" />
+              <span>
+                Medication Refill Tracker
+                {refillAlertCount > 0 ? ` — ${refillAlertCount} refill(s) needed soon` : ''}
+              </span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsBottleScannerOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+              >
+                📷 Scan Pill Bottle
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = new Date(Date.now() + 15 * 60 * 1000).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  setSnoozeStatus(`Snoozed reminder until ${target} (15 min)`);
+                  if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().catch(() => {});
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Snooze 15m
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !escalationEnabled;
+                  setEscalationEnabled(next);
+                  try {
+                    localStorage.setItem('health_app_med_escalation_v1', String(next));
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                  escalationEnabled
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                    : 'bg-slate-800 border-slate-600 text-slate-300'
+                }`}
+                title="If a dose goes unacknowledged for 2 hours, flag for emergency contact"
+              >
+                {escalationEnabled ? '2h Escalation: ON' : '2h Escalation: OFF'}
+              </button>
+            </div>
+          </div>
+          {snoozeStatus && (
+            <p className="text-xs font-bold text-sky-300">{snoozeStatus}</p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {trackedRefills.map(({ med, info }) => (
+              <div
+                key={med.id}
+                className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${
+                  info.isOut
+                    ? 'bg-rose-950/40 border-rose-500/50'
+                    : info.isRefillSoon
+                    ? 'bg-amber-950/40 border-amber-500/50'
+                    : 'bg-slate-950/70 border-slate-800'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-white truncate">{med.name}</p>
+                  <p
+                    className={`text-xs font-bold ${
+                      info.isOut
+                        ? 'text-rose-300'
+                        : info.isRefillSoon
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                    }`}
+                  >
+                    {med.pillsRemaining} pills &bull; {info.label}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustPills(med.id, -1)}
+                    className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 border border-slate-600 cursor-pointer"
+                    title="Subtract 1 pill"
+                  >
+                    -1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustPills(med.id, 30)}
+                    className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white cursor-pointer"
+                    title="Refill +30 pills"
+                  >
+                    +30
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Top Banner & Date Navigator */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl backdrop-blur-md relative overflow-hidden">
         <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
@@ -1034,6 +1176,16 @@ export const MedicineTracker: React.FC<MedicineTrackerProps> = ({
         </div>
       )}
 
+      <PillBottleScannerModal
+        isOpen={isBottleScannerOpen}
+        onClose={() => setIsBottleScannerOpen(false)}
+        onAddMedication={(newMed) => {
+          onUpdateProfile({
+            ...profile,
+            medications: [...(profile.medications || []), newMed],
+          });
+        }}
+      />
     </div>
   );
 };

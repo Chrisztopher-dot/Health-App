@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Sliders,
   Bot,
-  LogOut
+  LogOut,
+  Heart
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -129,6 +130,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           shortLabel: 'Activities',
           icon: Footprints,
           accentColor: 'text-teal-400',
+        },
+        {
+          id: 'wellness',
+          label: 'Safety & Wellness Hub',
+          shortLabel: 'Wellness',
+          icon: Heart,
+          accentColor: 'text-rose-400',
         },
         {
           id: 'timeline',

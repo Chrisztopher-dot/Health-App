@@ -1,14 +1,121 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI, Type, Schema } from '@google/genai';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
 const apiKey = process.env.GEMINI_API_KEY || '';
-const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+const FOOD_ANALYSIS_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    name: { type: Type.STRING },
+    detectedCategory: {
+      type: Type.STRING,
+      enum: ['protein', 'grain', 'salad', 'soup', 'pasta', 'dessert', 'beverage', 'mixed'],
+    },
+    baseServingDescription: { type: Type.STRING },
+    calories: { type: Type.NUMBER },
+    carbsGrams: { type: Type.NUMBER },
+    fiberGrams: { type: Type.NUMBER },
+    proteinGrams: { type: Type.NUMBER },
+    fatGrams: { type: Type.NUMBER },
+    saturatedFatGrams: { type: Type.NUMBER },
+    sodiumMg: { type: Type.NUMBER },
+    potassiumMg: { type: Type.NUMBER },
+    glycemicLoad: {
+      type: Type.STRING,
+      enum: ['low', 'medium', 'high'],
+    },
+    confidenceScore: { type: Type.NUMBER },
+    emoji: { type: Type.STRING },
+    ingredients: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          category: { type: Type.STRING },
+          estimatedAmount: { type: Type.STRING },
+          isHealthyHighlight: { type: Type.BOOLEAN },
+        },
+        required: ['name', 'category', 'estimatedAmount', 'isHealthyHighlight'],
+      },
+    },
+    bloodPressureAssessment: {
+      type: Type.OBJECT,
+      properties: {
+        status: {
+          type: Type.STRING,
+          enum: ['safe', 'caution', 'high_risk'],
+        },
+        sodiumLevelDescription: { type: Type.STRING },
+        details: { type: Type.STRING },
+      },
+      required: ['status', 'sodiumLevelDescription', 'details'],
+    },
+    bloodSugarAssessment: {
+      type: Type.OBJECT,
+      properties: {
+        status: {
+          type: Type.STRING,
+          enum: ['good', 'moderate', 'watch_out'],
+        },
+        details: { type: Type.STRING },
+      },
+      required: ['status', 'details'],
+    },
+    diningOutSmartTips: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: [
+    'name',
+    'detectedCategory',
+    'baseServingDescription',
+    'calories',
+    'carbsGrams',
+    'fiberGrams',
+    'proteinGrams',
+    'fatGrams',
+    'saturatedFatGrams',
+    'sodiumMg',
+    'potassiumMg',
+    'glycemicLoad',
+    'confidenceScore',
+    'emoji',
+    'ingredients',
+    'bloodPressureAssessment',
+    'bloodSugarAssessment',
+    'diningOutSmartTips',
+  ],
+};
+
+const PILL_BOTTLE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    name: { type: Type.STRING },
+    dosage: { type: Type.STRING },
+    instructions: { type: Type.STRING },
+    timeOfDay: {
+      type: Type.STRING,
+      enum: ['morning', 'afternoon', 'evening', 'bedtime'],
+    },
+    pillsRemaining: { type: Type.NUMBER },
+  },
+  required: ['name', 'dosage', 'instructions', 'timeOfDay'],
+};
 
 export class GeminiBackendService {
   public static isConfigured(): boolean {
-    return !!genAI && !!apiKey;
+    return !!ai && !!apiKey;
+  }
+
+  public static getModelName(): string {
+    return GEMINI_MODEL;
   }
 
   /**
@@ -20,87 +127,46 @@ export class GeminiBackendService {
     hint?: string,
     profileContext?: { age?: number; hasHypertension?: boolean }
   ) {
-    if (!genAI) {
+    if (!ai) {
       throw new Error('GEMINI_API_KEY is not configured in server environment.');
     }
 
     // Clean base64 header if present (e.g. data:image/jpeg;base64,...)
-    const cleanBase64 = imageDataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').replace(/^data:video\/[a-zA-Z0-9+.-]+;base64,/, '');
-
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
+    const cleanBase64 = imageDataBase64
+      .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
+      .replace(/^data:video\/[a-zA-Z0-9+.-]+;base64,/, '');
 
     const prompt = `You are a clinical geriatric dietitian and nutritionist AI assistant.
 Analyze this meal photo/video frame.
 User context: Senior citizen (${profileContext?.age || 75} years old), focusing on cardiovascular health, hypertension management, and stable blood sugar.
-
-Return a strictly valid JSON object matching this exact schema:
-{
-  "name": "Standard Dish Name (e.g., Grilled Salmon with Roasted Asparagus & Quinoa)",
-  "detectedCategory": "protein | grain | salad | soup | pasta | dessert | beverage | mixed",
-  "baseServingDescription": "Portion description (e.g., 1 plate with 6oz salmon fillet, 1 cup quinoa, 6 asparagus spears)",
-  "calories": 480,
-  "carbsGrams": 38,
-  "fiberGrams": 7,
-  "proteinGrams": 42,
-  "fatGrams": 18,
-  "saturatedFatGrams": 3.5,
-  "sodiumMg": 420,
-  "potassiumMg": 780,
-  "glycemicLoad": "low | medium | high",
-  "confidenceScore": 94,
-  "emoji": "🐟",
-  "ingredients": [
-    {
-      "name": "Salmon Fillet",
-      "category": "protein",
-      "estimatedAmount": "180g",
-      "isHealthyHighlight": true
-    },
-    {
-      "name": "Quinoa",
-      "category": "carb",
-      "estimatedAmount": "120g",
-      "isHealthyHighlight": true
-    },
-    {
-      "name": "Asparagus",
-      "category": "vegetable",
-      "estimatedAmount": "90g",
-      "isHealthyHighlight": true
-    }
-  ],
-  "bloodPressureAssessment": {
-    "status": "safe | caution | high_risk",
-    "sodiumLevelDescription": "Moderate sodium (420mg)",
-    "details": "Clinical advisory for blood pressure regarding sodium, potassium balance, and hydration"
-  },
-  "bloodSugarAssessment": {
-    "status": "good | moderate | watch_out",
-    "details": "Clinical advisory for glycemic impact and fiber buffer"
-  },
-  "diningOutSmartTips": [
-    "Practical actionable senior tip for eating this dish at a restaurant or social gathering",
-    "Another practical tip"
-  ]
-}
-
+Estimate portion sizes, calories, macros, sodium (mg), and potassium (mg) accurately.
+Provide practical dining-out and senior-friendly tips.
 ${hint ? `User context/filename hint: ${hint}` : ''}`;
 
-    const imagePart = {
-      inlineData: {
-        data: cleanBase64,
-        mimeType: mimeType.startsWith('video/') ? 'image/jpeg' : mimeType,
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: cleanBase64,
+                mimeType: mimeType.startsWith('video/') ? 'image/jpeg' : mimeType,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: FOOD_ANALYSIS_SCHEMA,
+        temperature: 0.2,
       },
-    };
+    });
 
-    const response = await model.generateContent([prompt, imagePart]);
-    const textResponse = response.response.text();
+    const textResponse = response.text || '{}';
     return JSON.parse(textResponse);
   }
 
@@ -112,19 +178,13 @@ ${hint ? `User context/filename hint: ${hint}` : ''}`;
     userMessage: string,
     profileContext?: any
   ) {
-    if (!genAI) {
+    if (!ai) {
       throw new Error('GEMINI_API_KEY is not configured in server environment.');
     }
 
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 300,
-      },
-    });
-
-    const conversationHistory = messages.map((m) => `${m.sender === 'user' ? 'Senior User' : 'Health Companion AI'}: ${m.text}`).join('\n');
+    const conversationHistory = messages
+      .map((m) => `${m.sender === 'user' ? 'Senior User' : 'Health Companion AI'}: ${m.text}`)
+      .join('\n');
 
     const prompt = `You are a warm, gentle, empathetic AI health companion for a senior citizen named ${profileContext?.name || 'Friend'}.
 You are conducting a quick morning health check-in.
@@ -137,8 +197,16 @@ Respond in 1 to 3 comforting, clear, spoken-friendly sentences.
 Ask gently about any missing check-in details (mood, energy 1-10, sleep 1-10, blood pressure numbers if measured, medications taken, or symptoms).
 If they shared their health status, acknowledge it with warmth and praise them for keeping track.`;
 
-    const result = await model.generateContent(prompt);
-    return result.response.text();
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        temperature: 0.7,
+        maxOutputTokens: 300,
+      },
+    });
+
+    return response.text || '';
   }
 
   /**
@@ -149,17 +217,9 @@ If they shared their health status, acknowledge it with warmth and praise them f
     recordsSummary: any[],
     profileContext?: any
   ) {
-    if (!genAI) {
+    if (!ai) {
       throw new Error('GEMINI_API_KEY is not configured in server environment.');
     }
-
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 400,
-      },
-    });
 
     const prompt = `You are a senior-focused clinical analytics assistant.
 User Profile: ${profileContext?.name || 'Senior'}, target blood pressure: max ${profileContext?.targetSystolicMax || 130}/${profileContext?.targetDiastolicMax || 85} mmHg.
@@ -170,7 +230,55 @@ Question: "${question}"
 
 Provide a clear, comforting, and direct 2-3 sentence summary answer based on their actual logged check-in data. Highlight dates and blood pressure trends if applicable.`;
 
-    const result = await model.generateContent(prompt);
-    return result.response.text();
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        temperature: 0.3,
+        maxOutputTokens: 400,
+      },
+    });
+
+    return response.text || '';
+  }
+
+  /**
+   * Scan a prescription bottle label photo to extract medication details
+   */
+  public static async scanPillBottle(imageDataBase64: string, mimeType: string = 'image/jpeg') {
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in server environment.');
+    }
+
+    const cleanBase64 = imageDataBase64
+      .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+
+    const prompt = `Read this prescription medication bottle label carefully for a senior citizen.
+Extract the medication name, dosage strength (e.g. "10 mg"), clear plain-English instructions, best time of day (morning, afternoon, evening, or bedtime), and pill quantity if visible.`;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: cleanBase64,
+                mimeType,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: PILL_BOTTLE_SCHEMA,
+        temperature: 0.1,
+      },
+    });
+
+    return JSON.parse(response.text || '{}');
   }
 }

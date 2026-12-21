@@ -1,5 +1,89 @@
 import { ScannedFoodResult, FoodIngredientItem, MealContext } from '../types/health';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI, Type, Schema } from '@google/genai';
+
+const CLIENT_FOOD_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    name: { type: Type.STRING },
+    detectedCategory: { type: Type.STRING },
+    baseServingDescription: { type: Type.STRING },
+    calories: { type: Type.NUMBER },
+    carbsGrams: { type: Type.NUMBER },
+    fiberGrams: { type: Type.NUMBER },
+    proteinGrams: { type: Type.NUMBER },
+    fatGrams: { type: Type.NUMBER },
+    saturatedFatGrams: { type: Type.NUMBER },
+    sodiumMg: { type: Type.NUMBER },
+    potassiumMg: { type: Type.NUMBER },
+    glycemicLoad: { type: Type.STRING, enum: ['low', 'medium', 'high'] },
+    confidenceScore: { type: Type.NUMBER },
+    emoji: { type: Type.STRING },
+    ingredients: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          category: { type: Type.STRING },
+          estimatedAmount: { type: Type.STRING },
+          isHealthyHighlight: { type: Type.BOOLEAN },
+        },
+        required: ['name', 'category', 'estimatedAmount', 'isHealthyHighlight'],
+      },
+    },
+    allergens: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    bloodPressureAssessment: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, enum: ['safe', 'caution', 'high_risk'] },
+        sodiumLevelDescription: { type: Type.STRING },
+        details: { type: Type.STRING },
+      },
+      required: ['status', 'sodiumLevelDescription', 'details'],
+    },
+    bloodSugarAssessment: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, enum: ['good', 'moderate', 'watch_out'] },
+        details: { type: Type.STRING },
+      },
+      required: ['status', 'details'],
+    },
+    diningOutSmartTips: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    healthierModifications: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: [
+    'name',
+    'detectedCategory',
+    'baseServingDescription',
+    'calories',
+    'carbsGrams',
+    'fiberGrams',
+    'proteinGrams',
+    'fatGrams',
+    'saturatedFatGrams',
+    'sodiumMg',
+    'potassiumMg',
+    'glycemicLoad',
+    'confidenceScore',
+    'emoji',
+    'ingredients',
+    'allergens',
+    'bloodPressureAssessment',
+    'bloodSugarAssessment',
+    'diningOutSmartTips',
+    'healthierModifications',
+  ],
+};
 
 const SCAN_HISTORY_KEY = 'health_app_food_scan_history_v1';
 
@@ -653,14 +737,7 @@ export class FoodScannerService {
     // 1. Direct Frontend Gemini Multimodal Vision AI
     if (apiKey && apiKey.length > 10) {
       try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({
-          model: 'gemini-1.5-flash',
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
-          },
-        });
+        const ai = new GoogleGenAI({ apiKey });
 
         const cleanBase64 = imageDataUrl.includes(';base64,')
           ? imageDataUrl.split(';base64,')[1]
@@ -668,57 +745,34 @@ export class FoodScannerService {
 
         const prompt = `You are a clinical geriatric dietitian and nutritionist AI assistant.
 Analyze this meal photo/video frame for a senior citizen focusing on blood pressure management, glycemic balance, and heart health.
-
-Return a strictly valid JSON object matching this schema:
-{
-  "name": "Specific Dish Name (e.g. Grilled Salmon with Asparagus and Quinoa)",
-  "detectedCategory": "Seafood | Poultry | Salad | Grain Bowl | Soup | Pasta | Breakfast | Bistro | Dessert",
-  "baseServingDescription": "Portion description (e.g. 1 Plate with 6oz Salmon, 1 Cup Quinoa, 6 Asparagus Spears)",
-  "calories": 480,
-  "carbsGrams": 38,
-  "fiberGrams": 7,
-  "proteinGrams": 42,
-  "fatGrams": 18,
-  "saturatedFatGrams": 3.5,
-  "sodiumMg": 380,
-  "potassiumMg": 780,
-  "glycemicLoad": "low | medium | high",
-  "confidenceScore": 95,
-  "emoji": "🐟",
-  "ingredients": [
-    { "name": "Wild Salmon Fillet", "category": "protein", "estimatedAmount": "170g", "isHealthyHighlight": true },
-    { "name": "Steamed Quinoa", "category": "carb", "estimatedAmount": "120g", "isHealthyHighlight": true },
-    { "name": "Steamed Asparagus", "category": "vegetable", "estimatedAmount": "90g", "isHealthyHighlight": true }
-  ],
-  "allergens": [],
-  "bloodPressureAssessment": {
-    "status": "safe | caution | high_risk",
-    "sodiumLevelDescription": "Safe Sodium (380mg)",
-    "details": "Clinical advisory for blood pressure, sodium, and potassium balance"
-  },
-  "bloodSugarAssessment": {
-    "status": "good | moderate | watch_out",
-    "details": "Clinical advisory for glycemic impact and fiber buffer"
-  },
-  "diningOutSmartTips": [
-    "Practical actionable tip for eating this meal at restaurants or home"
-  ],
-  "healthierModifications": [
-    "Easy ordering customization for next time"
-  ]
-}
-
+Estimate portion sizes, calories, macros, sodium (mg), and potassium (mg) accurately.
+Identify potential allergens and provide practical dining-out tips and healthier modifications.
 ${optionalHint ? `Context hint: ${optionalHint}` : ''}`;
 
-        const imagePart = {
-          inlineData: {
-            data: cleanBase64,
-            mimeType: 'image/jpeg',
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    data: cleanBase64,
+                    mimeType: 'image/jpeg',
+                  },
+                },
+              ],
+            },
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: CLIENT_FOOD_SCHEMA,
+            temperature: 0.2,
           },
-        };
+        });
 
-        const response = await model.generateContent([prompt, imagePart]);
-        const text = response.response.text();
+        const text = response.text || '{}';
         const g = JSON.parse(text);
 
         if (g && g.name) {

@@ -84,6 +84,15 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_login_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE VIRTUAL TABLE IF NOT EXISTS check_ins_fts USING fts5(
+    date UNINDEXED,
+    mood,
+    symptoms,
+    notes,
+    medication_status,
+    bp_summary
+  );
 `);
 
 export class HealthDatabaseService {
@@ -184,6 +193,12 @@ export class HealthDatabaseService {
             data_json = excluded.data_json
         `);
 
+        const ftsDelete = db.prepare(`DELETE FROM check_ins_fts WHERE date = ?`);
+        const ftsInsert = db.prepare(`
+          INSERT INTO check_ins_fts (date, mood, symptoms, notes, medication_status, bp_summary)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `);
+
         for (const r of payload.checkIns) {
           stmt.run(
             r.id || `chk-${r.date}`,
@@ -198,6 +213,20 @@ export class HealthDatabaseService {
             r.painLevel || 0,
             r.medicationStatus || 'taken',
             JSON.stringify(r)
+          );
+
+          const bpSummary = r.bloodPressure?.measured
+            ? `BP ${r.bloodPressure.systolic}/${r.bloodPressure.diastolic} pulse ${r.bloodPressure.pulse || ''}`
+            : '';
+          const notes = [r.dailyNotes || '', r.symptomNotes || '', r.painNotes || ''].join(' ').trim();
+          ftsDelete.run(r.date);
+          ftsInsert.run(
+            r.date,
+            r.mood || 'good',
+            Array.isArray(r.symptoms) ? r.symptoms.join(' ') : '',
+            notes,
+            r.medicationStatus || 'taken',
+            bpSummary
           );
         }
       }
@@ -313,6 +342,44 @@ export class HealthDatabaseService {
    */
   public static listBackups() {
     return db.prepare(`SELECT * FROM backup_snapshots ORDER BY created_at DESC LIMIT 20`).all();
+  }
+
+  /**
+   * Search check-ins with SQLite FTS5 for compact, relevant AI Q&A context
+   */
+  public static searchCheckInsFTS(query: string, limit: number = 15): any[] {
+    const tokens = (query || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3 && !['the', 'and', 'for', 'has', 'have', 'was', 'did', 'how', 'when', 'what', 'with', 'this', 'that', 'last', 'week', 'month'].includes(t));
+
+    if (tokens.length > 0) {
+      const matchQuery = tokens.map((t) => `"${t}"*`).join(' OR ');
+      try {
+        const rows = db
+          .prepare(`
+            SELECT c.data_json
+            FROM check_ins_fts f
+            JOIN check_ins c ON c.date = f.date
+            WHERE check_ins_fts MATCH ?
+            ORDER BY rank
+            LIMIT ?
+          `)
+          .all(matchQuery, limit) as { data_json: string }[];
+
+        if (rows.length > 0) {
+          return rows.map((r) => JSON.parse(r.data_json));
+        }
+      } catch {
+        // Fall through to recent window if query syntax is unsupported
+      }
+    }
+
+    const recentRows = db
+      .prepare(`SELECT data_json FROM check_ins ORDER BY date DESC LIMIT ?`)
+      .all(limit) as { data_json: string }[];
+    return recentRows.map((r) => JSON.parse(r.data_json)).reverse();
   }
 
   /**

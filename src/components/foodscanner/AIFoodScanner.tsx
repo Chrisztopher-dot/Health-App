@@ -3,6 +3,7 @@ import { UserProfile, ScannedFoodResult, MealContext, ReminderItem } from '../..
 import { FoodScannerService, PRESET_FOOD_DATABASE, PresetFoodItem } from '../../services/foodScannerService';
 import { HealthStorageService } from '../../services/healthStorage';
 import { SpeechService } from '../../services/speechService';
+import { MedicationSafetyService } from '../../services/medicationSafetyService';
 import {
   Camera,
   CameraOff,
@@ -1296,6 +1297,32 @@ export const AIFoodScanner: React.FC<AIFoodScannerProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Food–Drug Interaction Check */}
+                  {(() => {
+                    const interactions = MedicationSafetyService.checkFoodDrugInteractions(
+                      activeResult.name,
+                      activeResult.ingredients,
+                      profile.medications,
+                      activeResult.potassiumMg
+                    );
+                    if (interactions.length === 0) return null;
+                    return (
+                      <div className="p-4 rounded-2xl border-2 border-amber-500/60 bg-amber-950/35 space-y-2">
+                        <div className="flex items-center gap-2 text-amber-300 font-black text-xs uppercase tracking-wider">
+                          <AlertCircle className="w-4 h-4" />
+                          <span>Medication Interaction Check ({interactions.length})</span>
+                        </div>
+                        {interactions.map((item, idx) => (
+                          <div key={idx} className="text-xs text-slate-200 leading-relaxed">
+                            <span className="font-black text-white">{item.title}</span>{' '}
+                            <span className="text-amber-300 font-bold">({item.medication} + {item.trigger}):</span>{' '}
+                            {item.advice}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   {/* Health Impact Indicators (Blood Pressure & Blood Sugar) */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

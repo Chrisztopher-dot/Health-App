@@ -1,6 +1,7 @@
 import React from 'react';
 import { UserProfile, AppTab } from '../../types/health';
 import { SpeechService, CURATED_VOICE_PERSONAS } from '../../services/speechService';
+import { t } from '../../services/i18nService';
 import { DynamicWellbeingAvatar } from '../common/DynamicWellbeingAvatar';
 import { 
   Settings, 
@@ -18,7 +19,8 @@ import {
   Utensils,
   BookOpen,
   ListTodo,
-  LogOut
+  LogOut,
+  ShieldAlert
 } from 'lucide-react';
 
 interface TopBarProps {
@@ -27,6 +29,7 @@ interface TopBarProps {
   activeTab: AppTab;
   avatarState?: any;
   onOpenSettings: () => void;
+  onOpenEmergencyId: () => void;
   onOpenMobileMenu: () => void;
   onSelectScenario: (scenario: 'balanced' | 'rising_bp' | 'missed_meds' | 'dizziness_fatigue') => void;
   alertCount?: number;
@@ -40,6 +43,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeTab,
   avatarState,
   onOpenSettings,
+  onOpenEmergencyId,
   onOpenMobileMenu,
   onSelectScenario,
   alertCount = 0,
@@ -116,6 +120,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         return { title: 'AI Food Scanner', subtitle: 'Plate Capture, Calories, Carbs & Sodium', icon: Camera };
       case 'assistant':
         return { title: 'Voice & Text AI Assistant', subtitle: 'Linked Medical & Health Companion', icon: BookOpen };
+      case 'wellness':
+        return { title: t(profile.language, 'wellnessHub'), subtitle: 'Fall Safety, Brain Warm-Up & Social Connection', icon: Heart };
       default:
         return { title: 'Daily Health Check-In', subtitle: 'Senior Care & Wellness Dashboard', icon: Heart };
     }
@@ -200,6 +206,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           {/* Right: Accessibility Controls & Tools */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             
+            {/* Persistent High-Contrast Emergency Medical ID Button */}
+            <button
+              type="button"
+              onClick={onOpenEmergencyId}
+              className="px-2.5 sm:px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-black text-xs border border-rose-400/70 transition-all flex items-center gap-1.5 active:scale-95 shadow-md cursor-pointer"
+              title="Open Emergency Medical ID (Allergies, Meds & Contacts)"
+              aria-label="Open Emergency Medical ID"
+            >
+              <ShieldAlert className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden sm:inline">{t(profile.language, 'medicalId')}</span>
+              <span className="sm:hidden">ID</span>
+            </button>
+
             {/* Demo Data Preset Switcher */}
             <div className="hidden sm:flex items-center bg-slate-950/80 rounded-xl p-0.5 sm:p-1 border border-slate-800">
               <Layers className="w-3.5 h-3.5 text-slate-400 ml-1.5 mr-0.5 flex-shrink-0" />

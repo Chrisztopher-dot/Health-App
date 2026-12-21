@@ -53,7 +53,7 @@ app.post('/api/scan-food', async (req: Request, res: Response): Promise<void> =>
       profile
     );
     res.json({
-      source: 'gemini-1.5-flash',
+      source: GeminiBackendService.getModelName(),
       data: analysis,
     });
   } catch (error: any) {
@@ -89,7 +89,7 @@ app.post('/api/chat-checkin', async (req: Request, res: Response): Promise<void>
       profile
     );
     res.json({
-      source: 'gemini-1.5-flash',
+      source: GeminiBackendService.getModelName(),
       reply,
     });
   } catch (error: any) {
@@ -119,14 +119,26 @@ app.post('/api/timeline-query', async (req: Request, res: Response): Promise<voi
   }
 
   try {
+    // Use SQLite FTS5 to retrieve only relevant history snippets when available
+    let contextHistory = Array.isArray(history) ? history.slice(-30) : [];
+    try {
+      const ftsMatches = HealthDatabaseService.searchCheckInsFTS(question, 20);
+      if (ftsMatches.length > 0) {
+        contextHistory = ftsMatches;
+      }
+    } catch {
+      // Fallback to client-provided slice if SQLite FTS isn't populated yet
+    }
+
     const answer = await GeminiBackendService.answerHealthHistoryQuery(
       question,
-      history || [],
+      contextHistory,
       profile
     );
     res.json({
-      source: 'gemini-1.5-flash',
+      source: GeminiBackendService.getModelName(),
       answer,
+      matchedRecordsCount: contextHistory.length,
     });
   } catch (error: any) {
     console.error('Gemini Query Error:', error?.message || error);
@@ -134,6 +146,26 @@ app.post('/api/timeline-query', async (req: Request, res: Response): Promise<voi
       error: error?.message || 'Failed to answer query with Gemini AI.',
       fallbackNeeded: true,
     });
+  }
+});
+
+// 4b. Prescription Pill Bottle Label Scan Endpoint
+app.post('/api/scan-pill-bottle', async (req: Request, res: Response): Promise<void> => {
+  const { image, mimeType } = req.body;
+  if (!image) {
+    res.status(400).json({ error: 'Image data is required.' });
+    return;
+  }
+  if (!GeminiBackendService.isConfigured()) {
+    res.status(503).json({ error: 'GEMINI_API_KEY not configured.', fallbackNeeded: true });
+    return;
+  }
+  try {
+    const data = await GeminiBackendService.scanPillBottle(image, mimeType || 'image/jpeg');
+    res.json({ source: GeminiBackendService.getModelName(), data });
+  } catch (error: any) {
+    console.error('Pill Bottle Scan Error:', error?.message || error);
+    res.status(500).json({ error: error?.message || 'Failed to scan pill bottle.', fallbackNeeded: true });
   }
 });
 

@@ -3,6 +3,7 @@ import { UserProfile, MedicationItem } from '../../types/health';
 import { SpeechService, CURATED_VOICE_PERSONAS } from '../../services/speechService';
 import { BackupService } from '../../services/backupService';
 import { HealthStorageService } from '../../services/healthStorage';
+import { LANGUAGE_OPTIONS } from '../../services/i18nService';
 import { 
   X, 
   Save, 
@@ -24,7 +25,8 @@ import {
   ShieldCheck, 
   LogOut, 
   Download, 
-  Upload 
+  Upload,
+  ShieldAlert
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -51,9 +53,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newMedDosage, setNewMedDosage] = useState('');
   const [newMedInstructions, setNewMedInstructions] = useState('');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [backupPassphrase, setBackupPassphrase] = useState<string>('');
+  const [allergiesText, setAllergiesText] = useState<string>((profile.allergies || []).join(', '));
+  const [conditionsText, setConditionsText] = useState<string>((profile.medicalConditions || []).join(', '));
 
   useEffect(() => {
     setFormData(profile);
+    setAllergiesText((profile.allergies || []).join(', '));
+    setConditionsText((profile.medicalConditions || []).join(', '));
   }, [profile]);
 
   if (!isOpen) return null;
@@ -87,7 +94,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSave = () => {
-    onSaveProfile(formData);
+    const parsedAllergies = allergiesText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedConditions = conditionsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    onSaveProfile({
+      ...formData,
+      allergies: parsedAllergies,
+      medicalConditions: parsedConditions,
+    });
     onClose();
   };
 
@@ -140,6 +160,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">City (Events & Weather)</label>
+                <input
+                  type="text"
+                  placeholder="e.g., San Francisco, CA"
+                  value={formData.city || ''}
+                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">ZIP Code</label>
+                <input
+                  type="text"
+                  placeholder="e.g., 94102"
+                  value={formData.zipCode || ''}
+                  onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
             </div>
 
             {/* Account & Security Badge */}
@@ -174,6 +214,275 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>Log Out</span>
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Emergency Medical ID Info */}
+          <div className="space-y-3 pt-4 border-t border-slate-800">
+            <h3 className="text-xs font-black uppercase text-rose-400 tracking-wider flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-rose-400" />
+              <span>Emergency Medical ID</span>
+            </h3>
+            <div className="space-y-2.5 bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Optional Passphrase for Encrypted Backup (AES-256-GCM)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="password"
+                  placeholder="Enter passphrase (min 4 chars)"
+                  value={backupPassphrase}
+                  onChange={(e) => setBackupPassphrase(e.target.value)}
+                  className="flex-1 min-w-[180px] text-xs p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const checkIns = HealthStorageService.getCheckIns();
+                      const reminders = HealthStorageService.getAllReminders();
+                      const activities = HealthStorageService.getAllActivityLogs();
+                      const result = await BackupService.exportEncryptedBackup(
+                        { profile: formData, checkIns, reminders, activities },
+                        backupPassphrase
+                      );
+                      setBackupStatus(`🔒 Encrypted backup downloaded: ${result.filename} (${(result.sizeBytes / 1024).toFixed(1)} KB)`);
+                    } catch (e: any) {
+                      setBackupStatus(`❌ Encrypted export failed: ${e?.message || 'Unknown error'}`);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Encrypted Download</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Blood Type</label>
+                <input
+                  type="text"
+                  placeholder="e.g., O+"
+                  value={formData.bloodType || ''}
+                  onChange={(e) => setFormData({ ...formData, bloodType: e.target.value })}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Allergies (comma-separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Penicillin, Shellfish"
+                  value={allergiesText}
+                  onChange={(e) => setAllergiesText(e.target.value)}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-300 mb-1">Medical Conditions (comma-separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Hypertension, Type 2 Diabetes"
+                  value={conditionsText}
+                  onChange={(e) => setConditionsText(e.target.value)}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Primary Physician</label>
+                <input
+                  type="text"
+                  placeholder="Dr. Name"
+                  value={formData.primaryPhysician?.name || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      primaryPhysician: {
+                        name: e.target.value,
+                        phone: formData.primaryPhysician?.phone || '',
+                        clinic: formData.primaryPhysician?.clinic || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Physician Phone</label>
+                <input
+                  type="tel"
+                  placeholder="(415) 555-0199"
+                  value={formData.primaryPhysician?.phone || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      primaryPhysician: {
+                        name: formData.primaryPhysician?.name || '',
+                        phone: e.target.value,
+                        clinic: formData.primaryPhysician?.clinic || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Emergency Contact Name</label>
+                <input
+                  type="text"
+                  placeholder="Contact Name"
+                  value={formData.emergencyContacts?.[0]?.name || ''}
+                  onChange={(e) => {
+                    const existing = formData.emergencyContacts?.[0] || {
+                      id: 'ec-1',
+                      name: '',
+                      relationship: 'Family',
+                      phone: '',
+                    };
+                    setFormData({
+                      ...formData,
+                      emergencyContacts: [{ ...existing, name: e.target.value }],
+                    });
+                  }}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Emergency Contact Phone</label>
+                <input
+                  type="tel"
+                  placeholder="(415) 555-0142"
+                  value={formData.emergencyContacts?.[0]?.phone || ''}
+                  onChange={(e) => {
+                    const existing = formData.emergencyContacts?.[0] || {
+                      id: 'ec-1',
+                      name: '',
+                      relationship: 'Family',
+                      phone: '',
+                    };
+                    setFormData({
+                      ...formData,
+                      emergencyContacts: [{ ...existing, phone: e.target.value }],
+                    });
+                  }}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Preferred Pharmacy</label>
+                <input
+                  type="text"
+                  placeholder="Pharmacy name"
+                  value={formData.pharmacy?.name || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      pharmacy: {
+                        name: e.target.value,
+                        phone: formData.pharmacy?.phone || '',
+                        address: formData.pharmacy?.address || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Pharmacy Phone</label>
+                <input
+                  type="tel"
+                  placeholder="(415) 555-0188"
+                  value={formData.pharmacy?.phone || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      pharmacy: {
+                        name: formData.pharmacy?.name || '',
+                        phone: e.target.value,
+                        address: formData.pharmacy?.address || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Insurance Provider</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Medicare Advantage"
+                  value={formData.insurance?.provider || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      insurance: {
+                        provider: e.target.value,
+                        memberId: formData.insurance?.memberId || '',
+                        groupId: formData.insurance?.groupId || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Insurance Member ID</label>
+                <input
+                  type="text"
+                  placeholder="Member ID"
+                  value={formData.insurance?.memberId || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      insurance: {
+                        provider: formData.insurance?.provider || '',
+                        memberId: e.target.value,
+                        groupId: formData.insurance?.groupId || '',
+                      },
+                    })
+                  }
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-300 mb-1">Advance Directive Note</label>
+                <input
+                  type="text"
+                  placeholder="e.g., On file with Dr. Vance and family"
+                  value={formData.advanceDirectiveNote || ''}
+                  onChange={(e) => setFormData({ ...formData, advanceDirectiveNote: e.target.value })}
+                  className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Accessibility: High-Contrast & Language */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, highContrast: !formData.highContrast })}
+                className={`p-3 rounded-xl border text-left text-xs font-black transition-colors cursor-pointer ${
+                  formData.highContrast
+                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                    : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-slate-500'
+                }`}
+              >
+                {formData.highContrast ? '✅ High-Contrast Low-Vision: ON' : 'High-Contrast Low-Vision Mode: OFF'}
+              </button>
+              <select
+                value={formData.language || 'en'}
+                onChange={(e) => setFormData({ ...formData, language: e.target.value as any })}
+                className="p-3 rounded-xl border border-slate-700 bg-slate-950 text-white text-xs font-bold focus:outline-none focus:border-emerald-500 cursor-pointer"
+                aria-label="Language"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.flag} Language: {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -423,6 +732,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Curated Voice Personas */}
+            <div className="space-y-2.5 bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Optional Passphrase for Encrypted Backup (AES-256-GCM)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="password"
+                  placeholder="Enter passphrase (min 4 chars)"
+                  value={backupPassphrase}
+                  onChange={(e) => setBackupPassphrase(e.target.value)}
+                  className="flex-1 min-w-[180px] text-xs p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const checkIns = HealthStorageService.getCheckIns();
+                      const reminders = HealthStorageService.getAllReminders();
+                      const activities = HealthStorageService.getAllActivityLogs();
+                      const result = await BackupService.exportEncryptedBackup(
+                        { profile: formData, checkIns, reminders, activities },
+                        backupPassphrase
+                      );
+                      setBackupStatus(`🔒 Encrypted backup downloaded: ${result.filename} (${(result.sizeBytes / 1024).toFixed(1)} KB)`);
+                    } catch (e: any) {
+                      setBackupStatus(`❌ Encrypted export failed: ${e?.message || 'Unknown error'}`);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Encrypted Download</span>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {CURATED_VOICE_PERSONAS.map((persona) => {
                 const isSelected = (formData.voicePersona || 'samantha') === persona.id;
@@ -547,6 +892,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Your health check-ins, medication logs, and reminders are stored in a local SQLite database on your device. You can download complete JSON snapshots or restore previous backups anytime.
             </p>
 
+            <div className="space-y-2.5 bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Optional Passphrase for Encrypted Backup (AES-256-GCM)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="password"
+                  placeholder="Enter passphrase (min 4 chars)"
+                  value={backupPassphrase}
+                  onChange={(e) => setBackupPassphrase(e.target.value)}
+                  className="flex-1 min-w-[180px] text-xs p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-white focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const checkIns = HealthStorageService.getCheckIns();
+                      const reminders = HealthStorageService.getAllReminders();
+                      const activities = HealthStorageService.getAllActivityLogs();
+                      const result = await BackupService.exportEncryptedBackup(
+                        { profile: formData, checkIns, reminders, activities },
+                        backupPassphrase
+                      );
+                      setBackupStatus(`🔒 Encrypted backup downloaded: ${result.filename} (${(result.sizeBytes / 1024).toFixed(1)} KB)`);
+                    } catch (e: any) {
+                      setBackupStatus(`❌ Encrypted export failed: ${e?.message || 'Unknown error'}`);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Encrypted Download</span>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Download Backup */}
               <button
@@ -595,7 +976,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     const file = e.target.files?.[0];
                     if (!file) return;
                     try {
-                      const data = await BackupService.parseBackupFile(file);
+                      const rawText = await file.text();
+                      const data = await BackupService.decryptBackupFile(rawText, backupPassphrase || undefined);
                       if (data.profile) {
                         setFormData(data.profile);
                         HealthStorageService.saveProfile(data.profile);

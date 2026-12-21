@@ -62,6 +62,10 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
   const [addedReminderId, setAddedReminderId] = useState<string | null>(null);
 
   const weekInfo = useMemo(() => HealthStorageService.getCurrentWeekInfo(), []);
+  const userCity = (profile.city || 'San Francisco, CA').trim();
+  const isBayArea = /san francisco|bay area|oakland|berkeley|san jose|palo alto|marin|napa|sonoma|94[01345]/i.test(
+    `${userCity} ${profile.zipCode || ''}`
+  );
 
   // AI Voice Concierge State
   const [isListening, setIsListening] = useState<boolean>(false);
@@ -340,8 +344,8 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full flex items-center gap-1.5 shadow-xs">
-                <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                <span>SF Bay Area Fun</span>
+                <MapPin className="w-3.5 h-3.5 text-amber-400" />
+                <span>{userCity}{profile.zipCode ? ` (${profile.zipCode})` : ''}</span>
               </span>
               <span className="text-xs font-black text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 rounded-full flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
@@ -360,7 +364,9 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
             </h2>
 
             <p className="text-xs sm:text-sm font-medium text-slate-300 max-w-3xl leading-relaxed">
-              Explore senior-friendly vegetarian & low-sodium restaurants, food festivals, outdoor concerts, farmers markets, and accessible outings across the Bay Area — fresh and automatically updated every week!
+              {isBayArea
+                ? 'Explore senior-friendly vegetarian & low-sodium restaurants, food festivals, outdoor concerts, farmers markets, and accessible outings across the Bay Area — fresh and automatically updated every week!'
+                : `Your location is set to ${userCity}. Showing curated accessible outing ideas as templates — you can add your own local senior centers, walking trails, and restaurants below or update your city in Settings.`}
             </p>
           </div>
 

@@ -21,6 +21,9 @@ export const DEFAULT_MEDICATIONS: MedicationItem[] = [
     instructions: 'Take with morning glass of water for blood pressure',
     timeOfDay: 'morning',
     active: true,
+    pillsRemaining: 5,
+    pillsPerDay: 1,
+    refillAlertDays: 7,
   },
   {
     id: 'med-2',
@@ -29,6 +32,9 @@ export const DEFAULT_MEDICATIONS: MedicationItem[] = [
     instructions: 'Take 1 tablet with breakfast for blood sugar',
     timeOfDay: 'morning',
     active: true,
+    pillsRemaining: 24,
+    pillsPerDay: 2,
+    refillAlertDays: 7,
   },
   {
     id: 'med-3',
@@ -77,6 +83,36 @@ export const DEFAULT_PROFILE: UserProfile = {
   soundEnabled: false, // Default to muted
   voiceSpeed: 1.0, // Default to normal speed (1.0x)
   themeMode: 'system', // Default to System Mode (matches OS dark/light)
+  bloodType: 'O+',
+  allergies: ['Penicillin', 'Shellfish'],
+  medicalConditions: ['Hypertension', 'Type 2 Diabetes (controlled)'],
+  primaryPhysician: {
+    name: 'Dr. Clara Vance',
+    clinic: 'UCSF Senior Health Clinic',
+    phone: '(415) 555-0199',
+  },
+  emergencyContacts: [
+    {
+      id: 'ec-1',
+      name: 'Sarah Vance',
+      relationship: 'Daughter',
+      phone: '(415) 555-0142',
+    },
+  ],
+  city: 'San Francisco, CA',
+  zipCode: '94102',
+  pharmacy: {
+    name: 'Walgreens #4218',
+    phone: '(415) 555-0188',
+    address: '1344 Market St, San Francisco, CA',
+  },
+  insurance: {
+    provider: 'Medicare Advantage',
+    memberId: 'MC-84920-V',
+    groupId: 'GRP-2026',
+  },
+  advanceDirectiveNote: 'On file with Dr. Clara Vance and daughter Sarah Vance.',
+  language: 'en',
 };
 
 export class HealthStorageService {

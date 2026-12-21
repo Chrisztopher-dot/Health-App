@@ -518,6 +518,46 @@ export const ConversationalCheckIn: React.FC<ConversationalCheckInProps> = ({
             <div ref={chatEndRef} />
           </div>
 
+          {/* Voice Listening Pulse & Tap to Finish */}
+          {isListening && (
+            <div className="px-4 py-2.5 bg-rose-950/50 border-t border-rose-500/40 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-rose-200 text-xs sm:text-sm font-bold">
+                <span className="w-3 h-3 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
+                <span>Listening… take your time speaking.</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleVoiceInput}
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer flex-shrink-0"
+              >
+                Tap to finish speaking
+              </button>
+            </div>
+          )}
+
+          {/* Read-back Confirmation for Parsed Blood Pressure */}
+          {extractedRecord.bloodPressure?.measured &&
+            extractedRecord.bloodPressure.systolic &&
+            extractedRecord.bloodPressure.diastolic &&
+            stage === 'medication' && (
+              <div className="px-4 py-2 bg-emerald-950/40 border-t border-emerald-500/30 text-xs text-emerald-200 font-semibold flex items-center justify-between gap-2">
+                <span>
+                  I heard Blood Pressure{' '}
+                  <strong className="text-white">
+                    {extractedRecord.bloodPressure.systolic} over {extractedRecord.bloodPressure.diastolic}
+                  </strong>
+                  . Is that right?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStage('blood_pressure')}
+                  className="underline text-emerald-300 hover:text-white font-bold cursor-pointer flex-shrink-0"
+                >
+                  Edit BP
+                </button>
+              </div>
+            )}
+
           {/* Input Bar */}
           <div className="p-3.5 sm:p-4 bg-slate-900 border-t border-slate-800 flex items-center gap-2">
             <button
