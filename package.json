@@ -11,6 +11,7 @@
     "dev:frontend": "vite",
     "server": "tsx server/index.ts",
     "build": "tsc -b && vite build",
+    "start": "tsx server/index.ts",
     "test": "tsx scripts/verify-health-system.ts",
     "preview": "vite preview"
   },

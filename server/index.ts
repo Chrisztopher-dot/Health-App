@@ -1,6 +1,9 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { GeminiBackendService } from './geminiService';
 import { HealthDatabaseService } from './db';
 import { SeniorWeatherService } from './weatherService';
@@ -305,6 +308,18 @@ app.get('/api/auth/users', (_req: Request, res: Response): void => {
     res.status(500).json({ error: 'Failed to list users.' });
   }
 });
+
+// Serve built Vite frontend (dist/) as a single HTTPS service in production
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distPath = path.resolve(__dirname, '../dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.use((req: Request, res: Response, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`========================================`);
