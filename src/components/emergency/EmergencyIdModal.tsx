@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { UserProfile } from '../../types/health';
+import { t } from '../../services/i18nService';
 import {
   X,
   Phone,
@@ -333,7 +334,7 @@ export const EmergencyIdModal: React.FC<EmergencyIdModalProps> = ({
               <div className="space-y-1.5 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-300">
                   <QrCode className="w-4 h-4" />
-                  <span>Scannable Responder QR Card</span>
+                  <span>{t(profile.language, 'scannableQrCard')}</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   First responders or family can scan this QR code with any phone camera to view your blood type, allergies, active medications, and emergency contacts — even offline.
@@ -363,7 +364,7 @@ export const EmergencyIdModal: React.FC<EmergencyIdModalProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-colors cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Card</span>
+            <span>{t(profile.language, 'printCard')}</span>
           </button>
           </div>
           <a

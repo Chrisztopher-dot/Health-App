@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppTab, UserProfile, WellbeingAvatarState } from '../../types/health';
+import { t } from '../../services/i18nService';
 import { DynamicWellbeingAvatar } from '../common/DynamicWellbeingAvatar';
 import { 
   Sparkles, 
@@ -147,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'alerts',
-          label: 'Smart Health Alerts',
+          label: t(profile.language, 'navAlerts'),
           shortLabel: 'Alerts',
           icon: Bell,
           badge: alertCount > 0 ? alertCount : undefined,
@@ -161,14 +162,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'recipes',
-          label: 'Healthy Meals & Recipes',
+          label: t(profile.language, 'navRecipes'),
           shortLabel: 'Recipes',
           icon: Utensils,
           accentColor: 'text-emerald-400',
         },
         {
           id: 'happenings',
-          label: 'Global Happenings',
+          label: t(profile.language, 'navEvents'),
           shortLabel: 'Events',
           icon: Compass,
           accentColor: 'text-amber-400',

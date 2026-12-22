@@ -5,7 +5,7 @@ import { BackupService } from '../../services/backupService';
 import { HealthStorageService } from '../../services/healthStorage';
 import { LocationService } from '../../services/locationService';
 import { NotificationService } from '../../services/notificationService';
-import { LANGUAGE_OPTIONS } from '../../services/i18nService';
+import { LANGUAGE_OPTIONS, t } from '../../services/i18nService';
 import { 
   X, 
   Save, 
@@ -230,7 +230,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ) : (
                       <Navigation className="w-3 h-3" />
                     )}
-                    <span>{isDetectingLoc ? 'Detecting...' : 'Detect GPS'}</span>
+                    <span>{isDetectingLoc ? 'Detecting...' : t(formData.language, 'detectGps')}</span>
                   </button>
                 </div>
                 <input
@@ -1098,7 +1098,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-xs font-black uppercase text-slate-300 tracking-wider">
-                  Local Push Reminders
+                  {t(formData.language, 'localPushReminders')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Gentle on-device browser alerts for medications, hydration, and daily walks.
@@ -1114,7 +1114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : 'bg-slate-950 text-slate-200 border-slate-700 hover:bg-slate-800'
                   }`}
                 >
-                  {notifEnabled ? 'Enabled ✓' : 'Enable Reminders'}
+                  {notifEnabled ? t(formData.language, 'remindersEnabled') : t(formData.language, 'enableReminders')}
                 </button>
                 {notifEnabled && (
                   <button

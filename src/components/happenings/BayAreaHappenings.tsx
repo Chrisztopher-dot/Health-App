@@ -15,6 +15,7 @@ import {
   ResolvedLocation,
 } from '../../services/locationService';
 import { SpeechService } from '../../services/speechService';
+import { t } from '../../services/i18nService';
 import {
   Globe,
   MapPin,
@@ -606,7 +607,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
               <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center">
                 <Globe className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400" />
               </div>
-              <span>Global &amp; Local Happenings</span>
+              <span>{t(profile.language, 'globalHappenings')}</span>
             </h2>
 
             <p className="text-xs sm:text-sm font-medium text-slate-300 max-w-3xl leading-relaxed">
@@ -620,7 +621,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
               className="flex-1 md:flex-initial px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4 sm:w-5 sm:h-5 text-slate-950" />
-              <span>Add Outing</span>
+              <span>{t(profile.language, 'addOuting')}</span>
             </button>
 
             <button
@@ -646,7 +647,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
               ) : (
                 <Navigation className="w-4 h-4" />
               )}
-              <span>{isLocating ? 'Detecting...' : 'Use My Location'}</span>
+              <span>{isLocating ? 'Detecting...' : t(profile.language, 'useMyLocation')}</span>
             </button>
 
             <select
@@ -682,7 +683,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
               ) : (
                 <Sparkles className="w-4 h-4" />
               )}
-              <span>{isDiscovering ? 'Finding...' : 'Discover Live Local'}</span>
+              <span>{isDiscovering ? 'Finding...' : t(profile.language, 'discoverLiveLocal')}</span>
             </button>
 
             <div className="flex items-center gap-2">
@@ -717,7 +718,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
                 title="Toggle interactive map view"
               >
                 {viewMode === 'map' ? <LayoutGrid className="w-3.5 h-3.5" /> : <MapIcon className="w-3.5 h-3.5" />}
-                <span>{viewMode === 'map' ? 'Grid' : 'Map'}</span>
+                <span>{viewMode === 'map' ? t(profile.language, 'gridView') : t(profile.language, 'mapView')}</span>
               </button>
             </div>
           </div>
@@ -808,7 +809,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
             }`}
           >
             <Bookmark className={`w-4 h-4 ${showBookmarksOnly ? 'fill-slate-950' : ''}`} />
-            <span>Saved Outings ({bookmarkedCount})</span>
+            <span>{t(profile.language, 'savedOutings')} ({bookmarkedCount})</span>
           </button>
         </div>
 
