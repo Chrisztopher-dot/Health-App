@@ -1,197 +1,193 @@
-# Daily Health Check-In & Senior Wellness Companion
+<div align="center">
 
-A thoughtful, AI-powered health monitoring and daily check-in application tailored for seniors and older adults. Built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Google Gemini** (server-side proxy only), backed by an **Express & SQLite** server.
+# 🩺 MyHealthSafe
 
----
+### Senior Wellness, Vitals & Global Health Companion
 
-## 🌟 Key Features
+A local-first, voice-friendly health and wellness platform built with **React 18**, **TypeScript**, **Express**, **SQLite**, and server-side **Google Gemini AI** — designed for clarity, accessibility, and privacy.
 
-- **🗣️ Conversational & Standard Check-In:**
-  - Natural daily check-ins supporting voice input (Speech-to-Text) and voice responses (Text-to-Speech) with customizable personas.
-  - Multi-step check-in wizard tracking mood, energy, sleep quality, pain levels, weight, and daily notes.
+<p>
+  <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" />
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
+  <img alt="Express" src="https://img.shields.io/badge/Express-5-0f172a?style=flat-square&logo=express&logoColor=white" />
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" />
+  <img alt="Gemini AI" src="https://img.shields.io/badge/Gemini_AI-Server--Side_Proxy-4285F4?style=flat-square&logo=google&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-27%2F27_passing-10b981?style=flat-square" />
+</p>
 
-- **🩺 Vitals & Medication Management:**
-  - Blood pressure & pulse tracker with automated target range categorization (AHA guidelines).
-  - Medication adherence schedule and logs.
-  - Interactive charts and health trend graphs powered by **Recharts**.
+<p>
+  <a href="#-capabilities">Capabilities</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-security--privacy">Security</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-commands">Commands</a> •
+  <a href="#-project-structure">Structure</a>
+</p>
 
-- **🤖 Multimodal AI Food Scanner & Dining Assistant:**
-  - Real-time camera snapshots (including smartphone rear camera via `VITE_HTTPS=true`) and image upload for meal scanning.
-  - Server-side Gemini AI analysis of nutritional breakdown, low-sodium suitability, allergens, and senior dietary guidance (your `GEMINI_API_KEY` is never exposed in the frontend bundle).
-  - Daily **Sodium, Calorie & Hydration Budget Rings** connected directly to scanned meals and hydration tracking.
-
-- **🚨 Smart Risk Alerts & Clinical Summaries:**
-  - Real-time rule-based and AI-driven detection of health anomalies (gradual blood pressure elevation, missed medication clusters, recurring dizziness/fatigue).
-  - Daily summaries formatted with clear clinical disclaimers and actionable motivation.
-
-- **🔍 Retrospective AI Q&A Assistant:**
-  - Query health history in plain English (e.g., *"When did my fatigue start?"*, *"How has my blood pressure changed this week?"*).
-
-- **🌤️ Senior Weather & Air Quality Health Advisory:**
-  - Hyper-local, geolocated weather, temperature (`°C` / `°F` toggle), humidity, UV index, and Air Quality Index (AQI) analysis tailored for senior respiratory and outdoor safety.
-  - Auto-refreshes whenever your GPS or Settings location changes.
-
-- **🏃 Physical Activities, Reminders & Global Events:**
-  - Low-impact exercise & activity tracker.
-  - Reminders & task manager with voice playback ("Task Voicemail Speaker").
-  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining (**55 curated outings across 21 major cities worldwide** spanning North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, an **interactive OpenStreetMap / Leaflet Map view**, and one-tap **Discover Live Local** AI search.
-  - Timed local browser **Push Notification Reminders** (gentle on-device alerts for due reminders, medications, hydration, and daily walks).
-
-- **🥗 Healthy & Low-Sodium Recipe Generator:**
-  - Heart-healthy meal ideas and customized recipes based on dietary preferences.
-
-- **♿ Accessible, Multilingual & Adaptive Design:**
-  - Dynamic Wellbeing Avatar that mirrors real-time health indicators.
-  - Multi-language UI support (**English**, **Español**, **Deutsch**, **中文**) including navigation, Global Happenings, Settings, and Emergency Medical ID.
-  - Customizable text scaling (`normal`, `large`, `extra-large`) and adaptive system-aware Dark & Light mode.
-
-- **🔒 Local-First Privacy & Security:**
-  - Strictly server-side AI proxy (`GEMINI_API_KEY` is never bundled into the client build).
-  - Local authentication with **PBKDF2** salted password hashing and client-side **AES-GCM 256-bit** encryption with startup pre-hydration.
-  - Scannable offline **Emergency Medical ID QR Code** & printable wallet card (blood type, allergies, conditions, active meds, contacts).
-  - Origin-safe CORS middleware (`ALLOWED_ORIGINS` env var for production; localhost/LAN in development).
-  - SQLite backend database with automated snapshots and backup support (excluded from Git via `.gitignore`).
-  - React `ErrorBoundary` recovery screen, service worker offline caching (`myhealthsafe-v2`), and offline heuristic fallbacks when cloud AI is not connected.
+</div>
 
 ---
 
-## 🛠️ Tech Stack
+## ✨ Overview
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, Leaflet (OpenStreetMap), QRCode, Canvas Confetti
-- **Backend:** Node.js, Express, TSX, SQLite (`better-sqlite3`)
-- **AI & Multimodal (Server-Side Only):** `@google/genai` (Google Gemini via Express proxy)
-- **Audio & Accessibility:** Web Speech API (SpeechSynthesis & SpeechRecognition)
+| Area | Details |
+| :--- | :--- |
+| **Experience** | Voice-first daily check-ins, dynamic wellbeing avatar, large-text scaling, system dark/light mode |
+| **Global Reach** | **55 curated outings across 21 major cities** on 5 continents, interactive **OpenStreetMap / Leaflet** view, `km`/`mi` & `°C`/`°F` toggles |
+| **Languages** | **English** · **Español** · **Deutsch** · **中文** (navigation, Happenings, Settings, QR Medical ID) |
+| **AI & Vision** | Server-side `@google/genai` proxy for food scanning, pill labels, check-ins, history Q&A, and live local discovery |
+| **Privacy** | Local-first **AES-GCM 256-bit** encryption, **PBKDF2** password hashing, offline service worker (`myhealthsafe-v2`) |
 
 ---
 
-## 🚀 Getting Started
+## 🧩 Capabilities
+
+| Module | What It Does |
+| :--- | :--- |
+| **🗣️ Daily Check-In** | Express one-tap or full conversational voice check-in (mood, energy, sleep, pain, BP, hydration, notes) with Speech-to-Text & Text-to-Speech. |
+| **🩺 Vitals & Medications** | Blood pressure & pulse tracking (AHA ranges), glucose log, refill alerts, food–drug interaction checks, printable **Doctor Visit Prep** report, and **Recharts** trend visualizations. |
+| **📸 AI Food Scanner & Nutrition** | Live smartphone rear camera (`VITE_HTTPS=true`) & photo upload analyzed via backend `/api/scan-food`, feeding daily **Sodium, Calorie & Hydration Budget Rings**. |
+| **🚨 Smart Alerts & Q&A** | Rule-based anomaly detection (missed meds, rising BP, recurring dizziness) and plain-English retrospective history Q&A. |
+| **🌍 Global & Local Happenings** | Geolocated accessible gardens, farmers markets, concerts, and low-sodium dining with distance sorting, **Map / Grid toggle**, and one-tap **Discover Live Local** AI search. |
+| **🌤️ Weather & AQI Advisory** | Real-time **Open-Meteo** weather, humidity, UV, and air quality tailored for outdoor walking windows (`°C`/`°F` toggle, auto-syncs with GPS/Settings). |
+| **🔔 Reminders & Push Alerts** | Task & appointment manager with voice playback and a timed local browser **Push Notification** scheduler. |
+| **🆘 Emergency Medical ID** | High-contrast responder modal with an offline-scannable **QR Code** and printable wallet card (blood type, allergies, active meds, contacts, directives). |
+| **🥗 Healthy Recipes** | Heart-healthy, low-sodium recipe catalog and generator aligned with daily nutrition targets. |
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["Browser / PWA (React 18 + TypeScript)"]
+    UI["Adaptive UI & Leaflet Map\n(en / es / de / zh)"]
+    Crypto["AES-GCM 256-bit\nLocal Encryption"]
+    SW["Service Worker\n(myhealthsafe-v2)"]
+    QR["Offline QR\nMedical ID"]
+  end
+
+  subgraph Server["Express 5 API (:3005)"]
+    CORS["Origin-Safe CORS\n& Input Validation"]
+    Gemini["@google/genai Proxy\n(Server-Side Key Only)"]
+    DB["SQLite (WAL)\n& Automated Backups"]
+    Weather["Weather & AQI\nService"]
+  end
+
+  UI --> Crypto
+  UI --> SW
+  UI --> QR
+  UI -- "/api/*" --> CORS
+  CORS --> Gemini
+  CORS --> DB
+  CORS --> Weather
+  Weather --> OpenMeteo["Open-Meteo API"]
+  Gemini --> GoogleAI["Google Gemini API"]
+```
+
+---
+
+## 🔐 Security & Privacy
+
+| Layer | Protection |
+| :--- | :--- |
+| **API Keys** | `GEMINI_API_KEY` stays **strictly server-side** — zero keys in the frontend `dist/` bundle, tracked files, or Git history. |
+| **Local Data** | Sensitive client records are encrypted at rest with **Web Crypto AES-GCM 256-bit** and pre-hydrated before first render. |
+| **Authentication** | Local account protection using **PBKDF2** salted password hashing. |
+| **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production) and validated coordinate/query parameters. |
+| **Repository** | `.env`, `server/data/*.sqlite*`, `server/data/backups/`, and `dist/` are excluded via `.gitignore`. |
+| **Resilience** | React `ErrorBoundary` recovery UI and offline heuristic fallbacks when cloud AI is unconfigured. |
+
+---
+
+## 🚀 Quick Start
 
 ### Prerequisites
+- **Node.js** `>= 18` and **npm**
+- *(Optional)* **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/) — without it, the app runs seamlessly with local heuristic fallbacks.
 
-- [Node.js](https://nodejs.org/) (v18 or newer recommended)
-- [npm](https://www.npmjs.com/)
-- *(Optional)* [Google Gemini API Key](https://aistudio.google.com/) for cloud multimodal AI features.
+### Setup & Run
 
----
-
-### Installation
-
-1. **Clone the repository / open the directory:**
-   ```bash
-   cd "Health App"
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure Environment Variables:**
-   Copy the `.env.example` file to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-   Add your Google Gemini API key:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   PORT=3005
-   # Optional: enable HTTPS locally for live smartphone camera testing
-   # VITE_HTTPS=true
-   # Optional for production deployments:
-   # ALLOWED_ORIGINS=https://your-domain.com
-   ```
-   > **Note:** If no Gemini API key is provided, the application runs gracefully with local heuristic fallbacks.
-
----
-
-## 💻 Running the Application
-
-### Development Mode (Frontend + Backend Concurrently)
-
-Run both the Express API server and the Vite dev server with one command:
 ```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure environment variables
+cp .env.example .env
+
+# 3. Start frontend (:5173) + backend (:3005) together
 npm run dev
 ```
 
-- **Frontend:** `http://localhost:5173` (or the port indicated by Vite)
-- **Backend API:** `http://localhost:3005` (or your configured `PORT`)
+### Environment Variables
 
-### Running Separately
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | *(empty)* | Enables server-side Gemini AI (food scans, pill labels, chat, local discovery). |
+| `PORT` | `3005` | Express backend port. |
+| `VITE_HTTPS` | `false` | Set `true` to enable local HTTPS for live smartphone rear-camera scanning. |
+| `ALLOWED_ORIGINS` | *(localhost/LAN)* | Comma-separated origins allowed by CORS in production. |
 
-- **Backend Server only:**
-  ```bash
-  npm run server
-  ```
-- **Frontend only:**
-  ```bash
-  npm run dev:frontend
-  ```
+> **Smartphone Live Camera:** Mobile browsers require HTTPS for `getUserMedia`. Add `VITE_HTTPS=true` to `.env`, restart `npm run dev`, and open `https://<your-local-ip>:5173` on your phone.
 
 ---
 
-## 📦 Building for Production
+## 🛠️ Commands
 
-To create an optimized production build:
-```bash
-npm run build
-```
-
-To preview the built production output locally:
-```bash
-npm run preview
-```
-
----
-
-## 🧪 Verification & Testing
-
-Run the automated verification suite (27 checks covering health analytics, daily summary calculations, smart risk alerts, retrospective query heuristics, global geolocation matching, distance math, and weather fallbacks):
-
-```bash
-npm test
-```
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Run Vite frontend (`:5173`) and Express backend (`:3005`) concurrently |
+| `npm run dev:frontend` | Run frontend dev server only |
+| `npm run server` | Run Express + SQLite backend only |
+| `npm run build` | Type-check (`tsc -b`) and create optimized production build |
+| `npm test` | Run **27 automated checks** (analytics, alerts, Q&A, geolocation, weather, global catalog) |
+| `npm run preview` | Preview production build locally |
 
 ---
 
 ## 📂 Project Structure
 
 ```text
-├── index.html                  # HTML entry point
-├── package.json                # Project dependencies and npm scripts
-├── vite.config.ts              # Vite configuration & API proxy
-├── tailwind.config.js          # Tailwind CSS styling & theme configuration
-├── server/                     # Express backend & local SQLite services
-│   ├── index.ts                # Express REST API routes
-│   ├── geminiService.ts        # Gemini AI multimodal & text integration
-│   ├── db.ts                   # SQLite database manager & backups
-│   ├── weatherService.ts       # Weather & AQI senior health advisory
-│   └── data/                   # SQLite database files & backups
-├── src/                        # React Frontend application
-│   ├── main.tsx                # Application mounting point
-│   ├── App.tsx                 # Core application shell & navigation
-│   ├── types/                  # TypeScript data interfaces & types
-│   ├── components/
-│   │   ├── assistant/          # Voice & Text AI companion
-│   │   ├── chat/               # Conversational check-in chat interface
-│   │   ├── checkin/            # Wizard & daily summary cards
-│   │   ├── timeline/           # BP, medication & vitals history
-│   │   ├── foodscanner/        # Multimodal food camera & plate analyzer
-│   │   ├── alerts/             # Smart health anomaly risk alerts
-│   │   ├── activities/         # Exercise & physical activity tracker
-│   │   ├── recipes/            # Heart-healthy meal ideas
-│   │   ├── reminders/          # Voice task player & reminders
-│   │   ├── happenings/         # Global & geolocated senior-friendly events
-│   │   ├── common/             # Avatars, weather cards, error boundary, header
-│   │   ├── layout/             # Sidebar, top bar, mobile navigation
-│   │   ├── settings/           # Profile preferences, GPS detect & text scaling
-│   │   └── auth/               # Secure login & registration
-│   ├── data/                   # Global curated senior-friendly outings dataset
-│   └── services/               # Analytics, geolocation, encryption, speech, storage
-└── scripts/                    # Automated verification and health test scripts
+├── public/                     # PWA manifest, icons & service worker (myhealthsafe-v2)
+├── scripts/
+│   └── verify-health-system.ts # Automated QA suite (npm test)
+├── server/
+│   ├── index.ts                # Express REST API, CORS & route validation
+│   ├── geminiService.ts        # Server-side @google/genai multimodal & text service
+│   ├── db.ts                   # SQLite (WAL) persistence & backups
+│   └── weatherService.ts       # Open-Meteo weather & AQI advisory engine
+└── src/
+    ├── App.tsx                 # App shell, routing & reminder scheduler
+    ├── main.tsx                # Async encrypted hydration + ErrorBoundary root
+    ├── data/
+    │   └── globalHappenings.ts # Curated global outings across 21 major cities
+    ├── types/                  # Shared TypeScript interfaces
+    ├── services/               # Encryption, auth, geolocation, i18n, notifications, analytics
+    └── components/
+        ├── activities/         # Physical activity tracker
+        ├── alerts/             # Smart health risk alerts
+        ├── assistant/          # Voice & text AI companion
+        ├── auth/               # Local login & registration
+        ├── chat/               # Conversational check-in
+        ├── checkin/            # Express wizard, daily summary & nutrition rings
+        ├── common/             # Weather card, avatar, header & ErrorBoundary
+        ├── emergency/          # Scannable QR Medical ID & print card
+        ├── foodscanner/        # Live camera & photo meal analyzer
+        ├── happenings/         # Global Happenings & Leaflet interactive map
+        ├── layout/             # Sidebar, TopBar & mobile navigation
+        ├── medicine/           # Pill bottle scanner & schedule
+        ├── recipes/            # Low-sodium healthy recipe explorer
+        ├── reminders/          # Reminders & voice playback
+        ├── settings/           # Profile, Detect GPS, push alerts & i18n
+        └── timeline/           # BP/glucose trends, appointments & doctor visit prep
 ```
 
 ---
 
-## 🛡️ Medical Disclaimer
+<div align="center">
 
-*This application is an assistive health tracking tool and wellness companion. It is **not** a replacement for professional medical advice, clinical diagnosis, or emergency healthcare services. Always consult a qualified physician or healthcare provider for medical concerns.*
+<sub>**Medical Disclaimer:** MyHealthSafe is an assistive wellness companion and is **not** a substitute for professional medical advice, diagnosis, or emergency care. Always consult a qualified healthcare provider for medical concerns.</sub>
+
+</div>
