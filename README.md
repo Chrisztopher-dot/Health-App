@@ -1,6 +1,6 @@
 # Daily Health Check-In & Senior Wellness Companion
 
-A thoughtful, AI-powered health monitoring and daily check-in application tailored for seniors and older adults. Built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Google Gemini 1.5 Flash**, backed by an **Express & SQLite** server.
+A thoughtful, AI-powered health monitoring and daily check-in application tailored for seniors and older adults. Built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Google Gemini** (server-side proxy only), backed by an **Express & SQLite** server.
 
 ---
 
@@ -16,8 +16,8 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
   - Interactive charts and health trend graphs powered by **Recharts**.
 
 - **🤖 Multimodal AI Food Scanner & Dining Assistant:**
-  - Real-time camera snapshots and image upload for meal scanning.
-  - Gemini AI analysis of nutritional breakdown, low-sodium suitability, allergens, and senior dietary guidance.
+  - Real-time camera snapshots (including smartphone rear camera via `VITE_HTTPS=true`) and image upload for meal scanning.
+  - Server-side Gemini AI analysis of nutritional breakdown, low-sodium suitability, allergens, and senior dietary guidance (your `GEMINI_API_KEY` is never exposed in the frontend bundle).
   - Daily **Sodium, Calorie & Hydration Budget Rings** connected directly to scanned meals and hydration tracking.
 
 - **🚨 Smart Risk Alerts & Clinical Summaries:**
@@ -34,23 +34,24 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 - **🏃 Physical Activities, Reminders & Global Events:**
   - Low-impact exercise & activity tracker.
   - Reminders & task manager with voice playback ("Task Voicemail Speaker").
-  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining across **21 major cities worldwide** (North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, an **interactive OpenStreetMap / Leaflet Map view**, and one-tap **Discover Live Local** AI search.
-  - Local browser **Push Notification Reminders** (gentle on-device alerts for medications, hydration, and daily walks).
+  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining (**55 curated outings across 21 major cities worldwide** spanning North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, an **interactive OpenStreetMap / Leaflet Map view**, and one-tap **Discover Live Local** AI search.
+  - Timed local browser **Push Notification Reminders** (gentle on-device alerts for due reminders, medications, hydration, and daily walks).
 
 - **🥗 Healthy & Low-Sodium Recipe Generator:**
   - Heart-healthy meal ideas and customized recipes based on dietary preferences.
 
-- **♿ Accessible & Adaptive Design:**
+- **♿ Accessible, Multilingual & Adaptive Design:**
   - Dynamic Wellbeing Avatar that mirrors real-time health indicators.
-  - Customizable text scaling (`normal`, `large`, `extra-large`).
-  - Adaptive atmospheric themes with system-aware Dark & Light mode support.
+  - Multi-language UI support (**English**, **Español**, **Deutsch**, **中文**) including navigation, Global Happenings, Settings, and Emergency Medical ID.
+  - Customizable text scaling (`normal`, `large`, `extra-large`) and adaptive system-aware Dark & Light mode.
 
 - **🔒 Local-First Privacy & Security:**
-  - Local authentication and client-side **AES-GCM 256-bit** encryption with startup pre-hydration.
+  - Strictly server-side AI proxy (`GEMINI_API_KEY` is never bundled into the client build).
+  - Local authentication with **PBKDF2** salted password hashing and client-side **AES-GCM 256-bit** encryption with startup pre-hydration.
   - Scannable offline **Emergency Medical ID QR Code** & printable wallet card (blood type, allergies, conditions, active meds, contacts).
   - Origin-safe CORS middleware (`ALLOWED_ORIGINS` env var for production; localhost/LAN in development).
   - SQLite backend database with automated snapshots and backup support (excluded from Git via `.gitignore`).
-  - React `ErrorBoundary` recovery screen and offline heuristic fallbacks when cloud AI is not connected.
+  - React `ErrorBoundary` recovery screen, service worker offline caching (`myhealthsafe-v2`), and offline heuristic fallbacks when cloud AI is not connected.
 
 ---
 
@@ -58,7 +59,7 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, Leaflet (OpenStreetMap), QRCode, Canvas Confetti
 - **Backend:** Node.js, Express, TSX, SQLite (`better-sqlite3`)
-- **AI & Multimodal:** `@google/generative-ai` (Google Gemini 1.5 Flash)
+- **AI & Multimodal (Server-Side Only):** `@google/genai` (Google Gemini via Express proxy)
 - **Audio & Accessibility:** Web Speech API (SpeechSynthesis & SpeechRecognition)
 
 ---
@@ -94,6 +95,8 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
    PORT=3005
+   # Optional: enable HTTPS locally for live smartphone camera testing
+   # VITE_HTTPS=true
    # Optional for production deployments:
    # ALLOWED_ORIGINS=https://your-domain.com
    ```
@@ -142,7 +145,7 @@ npm run preview
 
 ## 🧪 Verification & Testing
 
-Run the automated verification suite to test health analytics, daily summary calculations, smart risk alerts, retrospective query heuristics, global geolocation matching, distance math, and weather fallbacks:
+Run the automated verification suite (27 checks covering health analytics, daily summary calculations, smart risk alerts, retrospective query heuristics, global geolocation matching, distance math, and weather fallbacks):
 
 ```bash
 npm test
