@@ -12,4 +12,4 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://myhealthsafe.onrender.com

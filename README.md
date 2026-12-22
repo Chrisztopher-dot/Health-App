@@ -18,6 +18,7 @@ A local-first, voice-friendly health and wellness platform built with **React 18
 </p>
 
 <p>
+  <a href="https://myhealthsafe.onrender.com"><strong>🌐 Live App</strong></a> •
   <a href="#-capabilities">Capabilities</a> •
   <a href="#-architecture">Architecture</a> •
   <a href="#-security--privacy">Security</a> •
