@@ -161,7 +161,7 @@ const PRIVATE_APPOINTMENT_PRESETS: AppointmentPreset[] = [
     category: 'Home & Maintenance',
     defaultTime: '10:30 AM',
     notes: 'Annual water heater flush and bathroom pipe safety inspection.',
-    providerOrPerson: 'Bay Area Plumbing & HVAC',
+    providerOrPerson: 'Local Plumbing & HVAC',
     location: 'Home Residence',
     emoji: '🏡',
     priority: 'urgent',
@@ -1084,7 +1084,7 @@ export const AppointmentsManager: React.FC<AppointmentsManagerProps> = ({
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. (415) 555-0199"
+                    placeholder="e.g. +1 555 010 0199"
                     className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 font-medium focus:border-blue-500 focus:outline-none"
                   />
                 </div>

@@ -35,8 +35,8 @@ const ActivitiesTracker = lazy(() =>
 const RemindersTracker = lazy(() =>
   import('./components/reminders/RemindersTracker').then((m) => ({ default: m.RemindersTracker }))
 );
-const BayAreaHappenings = lazy(() =>
-  import('./components/happenings/BayAreaHappenings').then((m) => ({ default: m.BayAreaHappenings }))
+const GlobalHappenings = lazy(() =>
+  import('./components/happenings/GlobalHappenings').then((m) => ({ default: m.GlobalHappenings }))
 );
 const HealthyRecipes = lazy(() =>
   import('./components/recipes/HealthyRecipes').then((m) => ({ default: m.HealthyRecipes }))
@@ -337,9 +337,9 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Tab 8: Bay Area Fun & Events */}
+            {/* Tab 8: Global & Local Happenings */}
             {activeTab === 'happenings' && (
-              <BayAreaHappenings profile={profile} />
+              <GlobalHappenings profile={profile} />
             )}
 
             {/* Tab 9: Healthy Meals & Low-Sodium / Vegetarian Recipes */}

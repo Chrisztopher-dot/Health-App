@@ -3,6 +3,7 @@ import { UserProfile, MedicationItem } from '../../types/health';
 import { SpeechService, CURATED_VOICE_PERSONAS } from '../../services/speechService';
 import { BackupService } from '../../services/backupService';
 import { HealthStorageService } from '../../services/healthStorage';
+import { LocationService } from '../../services/locationService';
 import { LANGUAGE_OPTIONS } from '../../services/i18nService';
 import { 
   X, 
@@ -26,7 +27,9 @@ import {
   LogOut, 
   Download, 
   Upload,
-  ShieldAlert
+  ShieldAlert,
+  Navigation,
+  Loader2
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -56,6 +59,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [backupPassphrase, setBackupPassphrase] = useState<string>('');
   const [allergiesText, setAllergiesText] = useState<string>((profile.allergies || []).join(', '));
   const [conditionsText, setConditionsText] = useState<string>((profile.medicalConditions || []).join(', '));
+  const [isDetectingLoc, setIsDetectingLoc] = useState<boolean>(false);
+  const [locStatusMsg, setLocStatusMsg] = useState<string | null>(null);
+
+  const handleDetectLocation = async () => {
+    setIsDetectingLoc(true);
+    setLocStatusMsg(null);
+    try {
+      const detected = await LocationService.detectCurrentLocation();
+      const cityLabel = detected.country
+        ? `${detected.cityName}, ${detected.country}`
+        : detected.cityName;
+      setFormData((prev) => ({
+        ...prev,
+        city: cityLabel,
+        country: detected.country,
+        latitude: detected.latitude,
+        longitude: detected.longitude,
+      }));
+      setLocStatusMsg(`Location detected: ${cityLabel}`);
+    } catch (err: any) {
+      setLocStatusMsg(
+        err?.code === 1
+          ? 'Location permission denied. You can enter your city manually.'
+          : 'Could not detect location. Please enter your city manually.'
+      );
+    } finally {
+      setIsDetectingLoc(false);
+    }
+  };
 
   useEffect(() => {
     setFormData(profile);
@@ -161,20 +193,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">City (Events & Weather)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-300">City (Events &amp; Weather)</label>
+                  <button
+                    type="button"
+                    onClick={handleDetectLocation}
+                    disabled={isDetectingLoc}
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-400 hover:text-emerald-300 disabled:opacity-60 cursor-pointer"
+                  >
+                    {isDetectingLoc ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Navigation className="w-3 h-3" />
+                    )}
+                    <span>{isDetectingLoc ? 'Detecting...' : 'Detect GPS'}</span>
+                  </button>
+                </div>
                 <input
                   type="text"
-                  placeholder="e.g., San Francisco, CA"
+                  placeholder="e.g., Berlin, Germany or Tokyo, Japan"
                   value={formData.city || ''}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                   className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-emerald-500 focus:outline-none"
                 />
+                {locStatusMsg && (
+                  <p className="text-[11px] text-emerald-300 font-semibold mt-1">{locStatusMsg}</p>
+                )}
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">ZIP Code</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Postal / ZIP Code</label>
                 <input
                   type="text"
-                  placeholder="e.g., 94102"
+                  placeholder="e.g., 10115 or SW1A 1AA"
                   value={formData.zipCode || ''}
                   onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
                   className="w-full text-sm p-3 rounded-xl border border-slate-700 font-semibold bg-slate-950 text-white focus:border-emerald-500 focus:outline-none"
@@ -313,7 +363,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <label className="block text-xs font-bold text-slate-300 mb-1">Physician Phone</label>
                 <input
                   type="tel"
-                  placeholder="(415) 555-0199"
+                  placeholder="+1 555 010 0199"
                   value={formData.primaryPhysician?.phone || ''}
                   onChange={(e) =>
                     setFormData({
@@ -353,7 +403,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <label className="block text-xs font-bold text-slate-300 mb-1">Emergency Contact Phone</label>
                 <input
                   type="tel"
-                  placeholder="(415) 555-0142"
+                  placeholder="+1 555 010 0142"
                   value={formData.emergencyContacts?.[0]?.phone || ''}
                   onChange={(e) => {
                     const existing = formData.emergencyContacts?.[0] || {
@@ -393,7 +443,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <label className="block text-xs font-bold text-slate-300 mb-1">Pharmacy Phone</label>
                 <input
                   type="tel"
-                  placeholder="(415) 555-0188"
+                  placeholder="+1 555 010 0188"
                   value={formData.pharmacy?.phone || ''}
                   onChange={(e) =>
                     setFormData({

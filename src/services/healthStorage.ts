@@ -1,5 +1,6 @@
 import { CheckInRecord, UserProfile, MedicationItem, MedicationLogEntry, ActivityLogEntry, TimeOfDay, ReminderItem, BayAreaEvent, RecipeItem } from '../types/health';
 import { CryptoService } from './cryptoService';
+import { generateGlobalEvents } from '../data/globalHappenings';
 
 const STORAGE_KEYS = {
   CHECK_INS: 'health_app_checkins_v1',
@@ -7,8 +8,10 @@ const STORAGE_KEYS = {
   MEDICATION_LOGS: 'health_app_med_logs_v1',
   ACTIVITY_LOGS: 'health_app_activities_v1',
   REMINDERS: 'health_app_reminders_v1',
-  BAY_AREA_EVENTS: 'health_app_bay_area_events_v1',
-  BAY_AREA_LAST_WEEK_SYNC: 'health_app_bay_area_week_sync_v1',
+  BAY_AREA_EVENTS: 'health_app_global_events_v1',
+  LEGACY_BAY_AREA_EVENTS: 'health_app_bay_area_events_v1',
+  BAY_AREA_LAST_WEEK_SYNC: 'health_app_global_events_week_sync_v1',
+  LEGACY_BAY_AREA_LAST_WEEK_SYNC: 'health_app_bay_area_week_sync_v1',
   RECIPES: 'health_app_recipes_v1',
   RECIPES_LAST_WEEK_SYNC: 'health_app_recipes_week_sync_v1',
 };
@@ -88,23 +91,23 @@ export const DEFAULT_PROFILE: UserProfile = {
   medicalConditions: ['Hypertension', 'Type 2 Diabetes (controlled)'],
   primaryPhysician: {
     name: 'Dr. Clara Vance',
-    clinic: 'UCSF Senior Health Clinic',
-    phone: '(415) 555-0199',
+    clinic: 'Community Senior Health Clinic',
+    phone: '+1 (555) 010-0199',
   },
   emergencyContacts: [
     {
       id: 'ec-1',
       name: 'Sarah Vance',
       relationship: 'Daughter',
-      phone: '(415) 555-0142',
+      phone: '+1 (555) 010-0142',
     },
   ],
-  city: 'San Francisco, CA',
-  zipCode: '94102',
+  city: '',
+  zipCode: '',
   pharmacy: {
-    name: 'Walgreens #4218',
-    phone: '(415) 555-0188',
-    address: '1344 Market St, San Francisco, CA',
+    name: 'Local Community Pharmacy',
+    phone: '+1 (555) 010-0188',
+    address: 'Update your address in Settings',
   },
   insurance: {
     provider: 'Medicare Advantage',
@@ -123,6 +126,62 @@ export class HealthStorageService {
   private static cachedReminders: ReminderItem[] | null = null;
   private static cachedEvents: BayAreaEvent[] | null = null;
   private static cachedRecipes: RecipeItem[] | null = null;
+  private static hydrated = false;
+
+  /**
+   * Decrypts all persisted localStorage records into memory before first render
+   * so real user check-ins, meds, reminders, recipes, and bookmarks show immediately.
+   */
+  public static async hydrate(): Promise<void> {
+    if (this.hydrated || typeof localStorage === 'undefined') return;
+    this.hydrated = true;
+
+    // One-time migration from legacy Bay Area event storage keys to global keys
+    try {
+      const legacyEvents = localStorage.getItem(STORAGE_KEYS.LEGACY_BAY_AREA_EVENTS);
+      if (legacyEvents && !localStorage.getItem(STORAGE_KEYS.BAY_AREA_EVENTS)) {
+        localStorage.setItem(STORAGE_KEYS.BAY_AREA_EVENTS, legacyEvents);
+      }
+      const legacyWeek = localStorage.getItem(STORAGE_KEYS.LEGACY_BAY_AREA_LAST_WEEK_SYNC);
+      if (legacyWeek && !localStorage.getItem(STORAGE_KEYS.BAY_AREA_LAST_WEEK_SYNC)) {
+        localStorage.setItem(STORAGE_KEYS.BAY_AREA_LAST_WEEK_SYNC, legacyWeek);
+      }
+    } catch {
+      // Non-fatal storage migration error
+    }
+
+    const readJson = async <T>(key: string): Promise<T | null> => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const plain = raw.startsWith('enc:v1:') ? await CryptoService.decrypt(raw) : raw;
+        if (!plain || plain.startsWith('enc:v1:')) return null;
+        return JSON.parse(plain) as T;
+      } catch (err) {
+        console.warn(`Hydration parse failed for ${key}:`, err);
+        return null;
+      }
+    };
+
+    const [profile, checkIns, medLogs, activityLogs, reminders, events, recipes] =
+      await Promise.all([
+        readJson<Partial<UserProfile>>(STORAGE_KEYS.USER_PROFILE),
+        readJson<CheckInRecord[]>(STORAGE_KEYS.CHECK_INS),
+        readJson<Record<string, MedicationLogEntry[]>>(STORAGE_KEYS.MEDICATION_LOGS),
+        readJson<Record<string, ActivityLogEntry[]>>(STORAGE_KEYS.ACTIVITY_LOGS),
+        readJson<ReminderItem[]>(STORAGE_KEYS.REMINDERS),
+        readJson<BayAreaEvent[]>(STORAGE_KEYS.BAY_AREA_EVENTS),
+        readJson<RecipeItem[]>(STORAGE_KEYS.RECIPES),
+      ]);
+
+    if (profile) this.cachedProfile = { ...DEFAULT_PROFILE, ...profile };
+    if (Array.isArray(checkIns)) this.cachedRecords = checkIns;
+    if (medLogs && typeof medLogs === 'object') this.cachedMedLogs = medLogs;
+    if (activityLogs && typeof activityLogs === 'object') this.cachedActivityLogs = activityLogs;
+    if (Array.isArray(reminders)) this.cachedReminders = reminders;
+    if (Array.isArray(events) && events.length > 0) this.cachedEvents = events;
+    if (Array.isArray(recipes) && recipes.length > 0) this.cachedRecipes = recipes;
+  }
 
   public static getProfile(): UserProfile {
     if (this.cachedProfile) return this.cachedProfile;
@@ -132,7 +191,12 @@ export class HealthStorageService {
       if (raw) {
         if (raw.startsWith('enc:v1:')) {
           CryptoService.decrypt(raw).then((decrypted) => {
-            this.cachedProfile = { ...DEFAULT_PROFILE, ...JSON.parse(decrypted) };
+            if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+            try {
+              this.cachedProfile = { ...DEFAULT_PROFILE, ...JSON.parse(decrypted) };
+            } catch (err) {
+              console.warn('Failed to parse decrypted profile', err);
+            }
           });
         } else {
           const parsed = { ...DEFAULT_PROFILE, ...JSON.parse(raw) };
@@ -168,9 +232,18 @@ export class HealthStorageService {
       const raw = localStorage.getItem(STORAGE_KEYS.CHECK_INS);
       if (raw) {
         if (raw.startsWith('enc:v1:')) {
+          const fallbackSeed = this.generateSampleHistory('balanced');
+          this.cachedRecords = fallbackSeed;
           CryptoService.decrypt(raw).then((decrypted) => {
-            this.cachedRecords = JSON.parse(decrypted);
+            if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+            try {
+              const parsed = JSON.parse(decrypted);
+              if (Array.isArray(parsed)) this.cachedRecords = parsed;
+            } catch (err) {
+              console.warn('Failed to parse decrypted check-ins', err);
+            }
           });
+          return fallbackSeed;
         } else {
           this.cachedRecords = JSON.parse(raw);
           this.saveCheckIns(this.cachedRecords || []);
@@ -297,9 +370,17 @@ export class HealthStorageService {
       const raw = localStorage.getItem(STORAGE_KEYS.MEDICATION_LOGS);
       if (raw) {
         if (raw.startsWith('enc:v1:')) {
+          const fallbackLogs = this.generateSampleMedicationLogs();
+          this.cachedMedLogs = fallbackLogs;
           CryptoService.decrypt(raw).then((decrypted) => {
-            this.cachedMedLogs = JSON.parse(decrypted);
+            if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+            try {
+              this.cachedMedLogs = JSON.parse(decrypted);
+            } catch (err) {
+              console.warn('Failed to parse decrypted med logs', err);
+            }
           });
+          return fallbackLogs;
         } else {
           this.cachedMedLogs = JSON.parse(raw);
           return this.cachedMedLogs || {};
@@ -512,9 +593,17 @@ export class HealthStorageService {
       const raw = localStorage.getItem(STORAGE_KEYS.ACTIVITY_LOGS);
       if (raw) {
         if (raw.startsWith('enc:v1:')) {
+          const fallbackActivities = this.generateSampleActivityLogs();
+          this.cachedActivityLogs = fallbackActivities;
           CryptoService.decrypt(raw).then((decrypted) => {
-            this.cachedActivityLogs = JSON.parse(decrypted);
+            if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+            try {
+              this.cachedActivityLogs = JSON.parse(decrypted);
+            } catch (err) {
+              console.warn('Failed to parse decrypted activity logs', err);
+            }
           });
+          return fallbackActivities;
         } else {
           this.cachedActivityLogs = JSON.parse(raw);
           return this.cachedActivityLogs || {};
@@ -786,9 +875,18 @@ export class HealthStorageService {
         const raw = localStorage.getItem(STORAGE_KEYS.REMINDERS);
         if (raw) {
           if (raw.startsWith('enc:v1:')) {
+            const fallbackReminders = this.generateSampleReminders();
+            this.cachedReminders = fallbackReminders;
             CryptoService.decrypt(raw).then((decrypted) => {
-              this.cachedReminders = JSON.parse(decrypted);
+              if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+              try {
+                const parsed = JSON.parse(decrypted);
+                if (Array.isArray(parsed)) this.cachedReminders = parsed;
+              } catch (err) {
+                console.warn('Failed to parse decrypted reminders', err);
+              }
             });
+            return fallbackReminders;
           } else {
             this.cachedReminders = JSON.parse(raw);
             return this.cachedReminders || [];
@@ -987,13 +1085,43 @@ export class HealthStorageService {
     
     let loaded: BayAreaEvent[] = [];
     let lastWeekKey = '';
+    let hasEncryptedPayload = false;
 
     try {
       if (typeof localStorage !== 'undefined' && localStorage) {
         lastWeekKey = localStorage.getItem(STORAGE_KEYS.BAY_AREA_LAST_WEEK_SYNC) || '';
         const raw = localStorage.getItem(STORAGE_KEYS.BAY_AREA_EVENTS);
-        if (raw && !raw.startsWith('enc:v1:')) {
-          loaded = JSON.parse(raw);
+        if (raw) {
+          if (raw.startsWith('enc:v1:')) {
+            hasEncryptedPayload = true;
+            CryptoService.decrypt(raw).then((decrypted) => {
+              if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+              try {
+                const parsed: BayAreaEvent[] = JSON.parse(decrypted);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                  const hasGlobal = parsed.some((ev) => ev.id.startsWith('gl-'));
+                  if (hasGlobal) {
+                    this.cachedEvents = parsed;
+                  } else {
+                    const bookmarkedIds = new Set(parsed.filter((e) => e.isBookmarked).map((e) => e.id));
+                    const customEvents = parsed.filter(
+                      (e) => e.id.startsWith('bae-custom-') || e.id.startsWith('ev-custom-')
+                    );
+                    const merged = [
+                      ...customEvents,
+                      ...seed.map((ev) => ({ ...ev, isBookmarked: bookmarkedIds.has(ev.id) })),
+                    ];
+                    this.cachedEvents = merged;
+                    this.saveAllBayAreaEvents(merged);
+                  }
+                }
+              } catch (err) {
+                console.warn('Failed to parse decrypted events', err);
+              }
+            });
+          } else {
+            loaded = JSON.parse(raw);
+          }
         }
       }
     } catch (e) {
@@ -1002,9 +1130,19 @@ export class HealthStorageService {
 
     const isNewWeek = lastWeekKey !== weekInfo.weekKey;
 
-    if (isNewWeek || loaded.length === 0) {
+    if (hasEncryptedPayload && loaded.length === 0 && !isNewWeek) {
+      // Avoid overwriting encrypted user bookmarks/custom outings before async decrypt finishes
+      this.cachedEvents = this.cachedEvents || seed;
+      return { events: this.cachedEvents, isNewWeek: false };
+    }
+
+    const missingGlobalEvents = !loaded.some((ev) => ev.id.startsWith('gl-'));
+
+    if (isNewWeek || loaded.length === 0 || missingGlobalEvents) {
       const bookmarkedIds = new Set((loaded.length > 0 ? loaded : this.cachedEvents || []).filter((e) => e.isBookmarked).map((e) => e.id));
-      const customEvents = (loaded.length > 0 ? loaded : this.cachedEvents || []).filter((e) => e.id.startsWith('bae-custom-'));
+      const customEvents = (loaded.length > 0 ? loaded : this.cachedEvents || []).filter(
+        (e) => e.id.startsWith('bae-custom-') || e.id.startsWith('ev-custom-')
+      );
 
       const updated = seed.map((ev) => ({
         ...ev,
@@ -1087,7 +1225,15 @@ export class HealthStorageService {
 
   public static generateSampleBayAreaEvents(date: Date = new Date()): BayAreaEvent[] {
     const week = this.getCurrentWeekInfo(date);
-    return [
+    const regionCoords: Record<string, { lat: number; lon: number }> = {
+      san_francisco: { lat: 37.7749, lon: -122.4194 },
+      east_bay: { lat: 37.8044, lon: -122.2712 },
+      peninsula_south_bay: { lat: 37.4419, lon: -122.143 },
+      north_bay_marin: { lat: 37.9735, lon: -122.5311 },
+      napa_sonoma: { lat: 38.2975, lon: -122.2869 },
+    };
+
+    const bayAreaSeed: BayAreaEvent[] = [
       // --- Top Bay Area Senior-Friendly Vegetarian & Low-Sodium Restaurants ---
       {
         id: 'bae-rest-1',
@@ -1543,6 +1689,22 @@ export class HealthStorageService {
         weekLabel: week.thisWeekFullLabel,
       },
     ];
+
+    const taggedBayArea: BayAreaEvent[] = bayAreaSeed.map((ev) => {
+      const coords = regionCoords[ev.region] || regionCoords.san_francisco;
+      return {
+        ...ev,
+        cityId: 'sf_bay',
+        cityName: 'San Francisco Bay Area',
+        country: 'United States',
+        continent: 'north_america',
+        latitude: coords.lat,
+        longitude: coords.lon,
+      };
+    });
+
+    const globalSeed = generateGlobalEvents(week);
+    return [...globalSeed, ...taggedBayArea];
   }
 
   // --- Healthy Recipes & Non-Salty / Vegetarian Meals Management ---
@@ -1558,13 +1720,22 @@ export class HealthStorageService {
         const raw = localStorage.getItem(STORAGE_KEYS.RECIPES);
         if (raw) {
           if (raw.startsWith('enc:v1:')) {
+            this.cachedRecipes = seed;
             CryptoService.decrypt(raw).then((decrypted) => {
-              const parsed: RecipeItem[] = JSON.parse(decrypted);
-              this.cachedRecipes = parsed.map((r) => ({
-                ...r,
-                imageUrl: r.imageUrl || photoMap.get(r.id) || 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&auto=format&fit=crop&q=80',
-              }));
+              if (!decrypted || decrypted.startsWith('enc:v1:')) return;
+              try {
+                const parsed: RecipeItem[] = JSON.parse(decrypted);
+                if (Array.isArray(parsed)) {
+                  this.cachedRecipes = parsed.map((r) => ({
+                    ...r,
+                    imageUrl: r.imageUrl || photoMap.get(r.id) || 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=800&auto=format&fit=crop&q=80',
+                  }));
+                }
+              } catch (err) {
+                console.warn('Failed to parse decrypted recipes', err);
+              }
             });
+            return seed;
           } else {
             const parsed: RecipeItem[] = JSON.parse(raw);
             this.cachedRecipes = parsed.map((r) => ({

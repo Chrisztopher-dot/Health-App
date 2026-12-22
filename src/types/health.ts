@@ -188,7 +188,10 @@ export interface UserProfile {
   primaryPhysician?: PrimaryPhysician;
   emergencyContacts?: EmergencyContact[];
   city?: string;
+  country?: string;
   zipCode?: string;
+  latitude?: number;
+  longitude?: number;
   pharmacy?: PharmacyInfo;
   insurance?: InsuranceInfo;
   advanceDirectiveNote?: string;
@@ -224,6 +227,25 @@ export interface RetrospectiveQueryResult {
   doctorConsultSuggested: boolean;
 }
 
+export type GlobalContinent =
+  | 'all'
+  | 'north_america'
+  | 'europe'
+  | 'asia_pacific'
+  | 'latin_america'
+  | 'middle_east_africa';
+
+export interface GlobalCityHub {
+  id: string;
+  name: string;
+  country: string;
+  continent: Exclude<GlobalContinent, 'all'>;
+  emoji: string;
+  latitude: number;
+  longitude: number;
+  keywords: string[];
+}
+
 export type BayAreaCategory = 
   | 'restaurant'
   | 'food_festival'
@@ -240,13 +262,20 @@ export type BayAreaRegion =
   | 'east_bay'
   | 'peninsula_south_bay'
   | 'north_bay_marin'
-  | 'napa_sonoma';
+  | 'napa_sonoma'
+  | 'global';
 
 export interface BayAreaEvent {
   id: string;
   title: string;
   category: BayAreaCategory;
   region: BayAreaRegion;
+  cityId?: string;
+  cityName?: string;
+  country?: string;
+  continent?: Exclude<GlobalContinent, 'all'>;
+  latitude?: number;
+  longitude?: number;
   locationName: string;
   dateRange: string;
   time: string;
@@ -263,6 +292,9 @@ export interface BayAreaEvent {
   weekLabel?: string;
   imageUrl?: string;
 }
+
+export type GlobalEvent = BayAreaEvent;
+export type GlobalEventCategory = BayAreaCategory;
 
 export type RecipeMealType = 'breakfast' | 'lunch' | 'dinner' | 'soup' | 'snack' | 'smoothie';
 

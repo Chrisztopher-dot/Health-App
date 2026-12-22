@@ -168,7 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'happenings',
-          label: 'Bay Area Happenings',
+          label: 'Global Happenings',
           shortLabel: 'Events',
           icon: Compass,
           accentColor: 'text-amber-400',

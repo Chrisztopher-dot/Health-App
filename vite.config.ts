@@ -10,6 +10,18 @@ export default defineConfig(({ mode }) => {
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
     },
+    build: {
+      chunkSizeWarningLimit: 600,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-charts': ['recharts'],
+            'vendor-icons': ['lucide-react'],
+            'global-happenings-data': ['./src/data/globalHappenings.ts'],
+          },
+        },
+      },
+    },
     server: {
       host: true,
       port: 5173,

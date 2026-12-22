@@ -113,7 +113,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       case 'reminders':
         return { title: 'Reminders & Tasks', subtitle: 'Daily Routine & Medication Schedule', icon: ListTodo };
       case 'happenings':
-        return { title: 'Bay Area Fun & Outings', subtitle: 'Senior Outings, Low-Salt Dining & Fairs', icon: Compass };
+        return { title: 'Global & Local Happenings', subtitle: 'Geolocated Outings, Low-Salt Dining & Gardens', icon: Compass };
       case 'recipes':
         return { title: 'Healthy Meals & Recipes', subtitle: 'Low-Sodium & Heart-Healthy Cooking', icon: Utensils };
       case 'scanner':

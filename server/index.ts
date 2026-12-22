@@ -10,8 +10,24 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3005;
 
-// Middleware
-app.use(cors());
+// Middleware: restrict CORS to localhost / local network in dev, or explicit ALLOWED_ORIGINS in production
+const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true); // Allow same-origin / curl / server-side
+      if (configuredOrigins.includes(origin)) return callback(null, true);
+      if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by CORS policy'));
+    },
+  })
+);
 // 50mb body limit for high-res food camera snapshots & video frames
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -172,9 +188,11 @@ app.post('/api/scan-pill-bottle', async (req: Request, res: Response): Promise<v
 // 5. Senior Weather & Air Quality Health Advisory Endpoint
 app.get('/api/weather-advisory', async (req: Request, res: Response): Promise<void> => {
   try {
-    const lat = req.query.lat ? parseFloat(req.query.lat as string) : 37.7749;
-    const lon = req.query.lon ? parseFloat(req.query.lon as string) : -122.4194;
-    const city = (req.query.city as string) || 'San Francisco Bay Area';
+    const parsedLat = req.query.lat !== undefined ? parseFloat(req.query.lat as string) : 37.7749;
+    const parsedLon = req.query.lon !== undefined ? parseFloat(req.query.lon as string) : -122.4194;
+    const lat = Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : 37.7749;
+    const lon = Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180 ? parsedLon : -122.4194;
+    const city = (req.query.city as string) || 'Your Location';
 
     const advisory = await SeniorWeatherService.getSeniorAdvisory(lat, lon, city);
     res.json(advisory);
@@ -183,6 +201,37 @@ app.get('/api/weather-advisory', async (req: Request, res: Response): Promise<vo
     res.status(500).json({
       error: 'Failed to retrieve weather advisory',
     });
+  }
+});
+
+// 5b. AI-Powered Local Outings & Low-Sodium Dining Discovery Endpoint
+app.post('/api/local-events', async (req: Request, res: Response): Promise<void> => {
+  const { city, country, lat, lon } = req.body || {};
+  if (!city || typeof city !== 'string' || !city.trim()) {
+    res.status(400).json({ error: 'City name is required.' });
+    return;
+  }
+  if (!GeminiBackendService.isConfigured()) {
+    res.status(503).json({ error: 'GEMINI_API_KEY not configured.', fallbackNeeded: true });
+    return;
+  }
+  try {
+    const parsedLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : undefined;
+    const parsedLon = typeof lon === 'number' && Number.isFinite(lon) ? lon : undefined;
+    const items = await GeminiBackendService.discoverLocalEvents(
+      city.trim(),
+      typeof country === 'string' ? country.trim() : undefined,
+      parsedLat,
+      parsedLon
+    );
+    res.json({
+      source: GeminiBackendService.getModelName(),
+      city: city.trim(),
+      events: items,
+    });
+  } catch (error: any) {
+    console.error('Local Events Discovery Error:', error?.message || error);
+    res.status(500).json({ error: error?.message || 'Failed to discover local outings.', fallbackNeeded: true });
   }
 });
 

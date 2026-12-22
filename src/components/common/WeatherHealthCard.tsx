@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CloudSun, Droplets, Sun, AlertTriangle, Clock, RefreshCw, Volume2, ShieldCheck, MapPin } from 'lucide-react';
 import { WeatherHealthService, SeniorWeatherAdvisory } from '../../services/weatherHealthService';
+import { LocationService } from '../../services/locationService';
 import { SpeechService } from '../../services/speechService';
 
 interface WeatherHealthCardProps {
@@ -11,14 +12,42 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
   const [advisory, setAdvisory] = useState<SeniorWeatherAdvisory | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [tempUnit, setTempUnit] = useState<'F' | 'C'>(() => {
+    try {
+      const savedUnit = localStorage.getItem('health_app_temp_unit');
+      if (savedUnit === 'F' || savedUnit === 'C') return savedUnit;
+    } catch {}
+    const savedLoc = LocationService.getSavedLocation();
+    return savedLoc?.country?.toLowerCase().includes('united states') ? 'F' : 'C';
+  });
+
+  const toggleTempUnit = () => {
+    setTempUnit((prev) => {
+      const next = prev === 'F' ? 'C' : 'F';
+      try {
+        localStorage.setItem('health_app_temp_unit', next);
+      } catch {}
+      return next;
+    });
+  };
 
   const loadWeather = async () => {
     setLoading(true);
     try {
-      const data = await WeatherHealthService.getAdvisory();
+      const saved = LocationService.getSavedLocation();
+      const data = saved
+        ? await WeatherHealthService.getAdvisory(saved.latitude, saved.longitude, saved.cityName)
+        : await WeatherHealthService.getAdvisory();
       setAdvisory(data);
     } catch {
-      setAdvisory(WeatherHealthService.getLocalFallbackAdvisory());
+      const saved = LocationService.getSavedLocation();
+      setAdvisory(
+        WeatherHealthService.getLocalFallbackAdvisory(
+          saved?.cityName || 'Your Location',
+          saved?.latitude,
+          saved?.longitude
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -26,6 +55,13 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
 
   useEffect(() => {
     loadWeather();
+    const handleLocationUpdate = () => {
+      loadWeather();
+    };
+    window.addEventListener('health-app-location-updated', handleLocationUpdate);
+    return () => {
+      window.removeEventListener('health-app-location-updated', handleLocationUpdate);
+    };
   }, []);
 
   const handleSpeakAdvisory = () => {
@@ -38,7 +74,12 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
     }
 
     const advList = advisory.seniorAdvisories || (advisory as any).advisories || [];
-    const textToSpeak = `Here is your senior weather and health advisory for ${advisory.location?.city || 'the Bay Area'}. Current temperature is ${advisory.current?.tempFahrenheit || 68} degrees Fahrenheit and ${advisory.current?.weatherCondition || 'pleasant'}. Air quality is ${advisory.airQuality?.label || 'Good'}. Best time for outdoor walking is ${advisory.bestActivityWindow?.timeRange || 'morning'}. ${advList.map((a: any) => `${a.title}: ${a.advice}`).join(' ')}`;
+    const tempVal =
+      tempUnit === 'C'
+        ? (advisory.current?.tempCelsius ?? Math.round((((advisory.current?.tempFahrenheit ?? 68) - 32) * 5) / 9))
+        : (advisory.current?.tempFahrenheit ?? 68);
+    const unitWord = tempUnit === 'C' ? 'Celsius' : 'Fahrenheit';
+    const textToSpeak = `Here is your senior weather and health advisory for ${advisory.location?.city || 'your area'}. Current temperature is ${tempVal} degrees ${unitWord} and ${advisory.current?.weatherCondition || 'pleasant'}. Air quality is ${advisory.airQuality?.label || 'Good'}. Best time for outdoor walking is ${advisory.bestActivityWindow?.timeRange || 'morning'}. ${advList.map((a: any) => `${a.title}: ${a.advice}`).join(' ')}`;
 
     setIsSpeaking(true);
     SpeechService.speak(textToSpeak, 0.9, () => {
@@ -63,8 +104,10 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
   if (!advisory) return null;
 
   const seniorAdvisoriesList = advisory.seniorAdvisories || (advisory as any).advisories || [];
-  const locationCity = advisory.location?.city || 'San Francisco Bay Area';
-  const currentTemp = advisory.current?.tempFahrenheit ?? 68;
+  const locationCity = advisory.location?.city || 'Your Location';
+  const currentTempF = advisory.current?.tempFahrenheit ?? 68;
+  const currentTempC = advisory.current?.tempCelsius ?? Math.round(((currentTempF - 32) * 5) / 9);
+  const displayTemp = tempUnit === 'C' ? currentTempC : currentTempF;
   const currentCondition = advisory.current?.weatherCondition || 'Pleasant & Mild';
   const weatherEmoji = advisory.current?.weatherEmoji || '🌤️';
   const airQualityColor = advisory.airQuality?.color || '#10b981';
@@ -101,6 +144,15 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
         </div>
 
         <div className="flex items-center space-x-2">
+          {/* °C / °F toggle */}
+          <button
+            onClick={toggleTempUnit}
+            className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-colors cursor-pointer"
+            title="Switch between Celsius and Fahrenheit"
+          >
+            °{tempUnit}
+          </button>
+
           {/* Readout button */}
           <button
             onClick={handleSpeakAdvisory}
@@ -134,7 +186,7 @@ export const WeatherHealthCard: React.FC<WeatherHealthCardProps> = ({ className 
           <div className="text-3xl select-none">{weatherEmoji}</div>
           <div>
             <div className="text-2xl font-black text-white tracking-tight">
-              {currentTemp}°<span className="text-sm font-medium text-slate-400">F</span>
+              {displayTemp}°<span className="text-sm font-medium text-slate-400">{tempUnit}</span>
             </div>
             <div className="text-xs font-semibold text-slate-300 truncate">
               {currentCondition}

@@ -758,14 +758,14 @@ export class MedicalAIService {
     }
 
     // =========================================================================
-    // 10. BAY AREA HAPPENINGS & SENIOR ACTIVITIES
+    // 10. GLOBAL & LOCAL HAPPENINGS & SENIOR ACTIVITIES
     // =========================================================================
-    if (q.includes('event') || q.includes('events') || q.includes('happening') || q.includes('bay area') || q.includes('weekend') || q.includes('fun')) {
+    if (q.includes('event') || q.includes('events') || q.includes('happening') || q.includes('bay area') || q.includes('weekend') || q.includes('fun') || q.includes('near me')) {
       const syncEvents = HealthStorageService.syncWeeklyBayAreaEvents();
       const events = syncEvents.events.slice(0, 3);
 
-      const spoken = `Here are fun senior-friendly happenings in the Bay Area this week, including the Golden Gate Park gentle morning stroll and the farmers market!`;
-      let written = `🌉 **Bay Area Fun & Senior Happenings (${syncEvents.events.length} Active Events)**:\n\n`;
+      const spoken = `Here are senior-friendly global and local happenings to enjoy, including accessible garden walks, farmers markets, and low-sodium dining options!`;
+      let written = `🌍 **Global & Local Happenings (${syncEvents.events.length} Curated Outings Worldwide)**:\n\n`;
       events.forEach((ev) => {
         written += `**• ${ev.title}** (${ev.category.toUpperCase()})\n  📍 ${ev.locationName} | ⏰ ${ev.dateRange || 'This Weekend'}\n  _${ev.description}_\n\n`;
       });
@@ -774,7 +774,7 @@ export class MedicalAIService {
         answer: written,
         spokenText: spoken,
         category: 'happenings',
-        suggestedAction: { label: 'Explore Bay Area Happenings', tab: 'happenings' },
+        suggestedAction: { label: 'Explore Global & Local Happenings', tab: 'happenings' },
         eventList: events,
         followUpSuggestions: [
           'Log a 30 minute walk',

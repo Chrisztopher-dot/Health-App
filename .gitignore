@@ -29,8 +29,9 @@ tsconfig.tsbuildinfo
 .env.*
 !.env.example
 
-# Local SQLite databases
+# Local SQLite databases & backups
 server/data/*.sqlite*
+server/data/backups/
 *.sqlite
 *.sqlite3
 *.db

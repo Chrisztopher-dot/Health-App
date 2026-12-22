@@ -320,7 +320,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 flex-shrink-0" />
-              <span className="hidden sm:inline">Bay Area Fun</span>
+              <span className="hidden sm:inline">Local &amp; World</span>
               <span className="sm:hidden text-[10px] leading-tight">Bay Fun</span>
             </button>
 

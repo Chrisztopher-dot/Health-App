@@ -40,7 +40,7 @@ export class WeatherHealthService {
   public static async getAdvisory(
     lat: number = 37.7749,
     lon: number = -122.4194,
-    city: string = 'San Francisco Bay Area'
+    city: string = 'Your Location'
   ): Promise<SeniorWeatherAdvisory> {
     try {
       const res = await fetch(`/api/weather-advisory?lat=${lat}&lon=${lon}&city=${encodeURIComponent(city)}`);
@@ -55,18 +55,27 @@ export class WeatherHealthService {
       const cached = localStorage.getItem(CACHE_KEY);
       if (cached) {
         try {
-          return JSON.parse(cached);
+          const parsed = JSON.parse(cached) as SeniorWeatherAdvisory;
+          const cachedCity = parsed?.location?.city?.trim().toLowerCase();
+          const requestedCity = city.trim().toLowerCase();
+          if (cachedCity && cachedCity === requestedCity) {
+            return parsed;
+          }
         } catch {
           // ignore parsing error
         }
       }
-      return this.getLocalFallbackAdvisory(city);
+      return this.getLocalFallbackAdvisory(city, lat, lon);
     }
   }
 
-  public static getLocalFallbackAdvisory(city: string = 'San Francisco Bay Area'): SeniorWeatherAdvisory {
+  public static getLocalFallbackAdvisory(
+    city: string = 'Your Location',
+    latitude: number = 37.7749,
+    longitude: number = -122.4194
+  ): SeniorWeatherAdvisory {
     return {
-      location: { city, latitude: 37.7749, longitude: -122.4194 },
+      location: { city, latitude, longitude },
       current: {
         tempFahrenheit: 68,
         tempCelsius: 20,

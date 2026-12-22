@@ -281,4 +281,56 @@ Extract the medication name, dosage strength (e.g. "10 mg"), clear plain-English
 
     return JSON.parse(response.text || '{}');
   }
+
+  /**
+   * Discover real-world senior-friendly outings, accessible gardens, farmers markets,
+   * and low-sodium / vegetarian dining for any city worldwide.
+   */
+  public static async discoverLocalEvents(
+    city: string,
+    country?: string,
+    lat?: number,
+    lon?: number
+  ) {
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in server environment.');
+    }
+
+    const locationDesc = country ? `${city}, ${country}` : city;
+    const coordsHint =
+      Number.isFinite(lat) && Number.isFinite(lon)
+        ? ` (approximate coordinates: ${lat}, ${lon})`
+        : '';
+
+    const prompt = `Suggest 4 real, well-known, senior-friendly outings in ${locationDesc}${coordsHint}:
+1. One vegetarian or low-sodium friendly restaurant/café
+2. One flat, accessible park, promenade, or botanical garden walk
+3. One farmers market or cultural museum/concert hall
+4. One calm community or heritage gathering spot
+
+Return a JSON array of objects with these exact fields:
+- title (string)
+- category (one of: "restaurant", "nature_walk", "farmers_market", "art_culture", "music_concert", "community")
+- locationName (string: neighborhood/address in ${locationDesc})
+- dateRange (string: typical open days)
+- time (string: typical daytime hours)
+- description (string: 1-2 warm sentences for older adults)
+- highlights (array of 3-4 short strings)
+- admission (string: e.g. "Free Entry", "Senior Discount", or typical price range)
+- emoji (single emoji)
+- seniorFriendlyNotes (string: step-free access, seating, quiet times)
+- weatherTip (string: brief seasonal tip for ${locationDesc})`;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.4,
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  }
 }

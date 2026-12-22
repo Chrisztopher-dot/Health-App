@@ -39,9 +39,9 @@ export class SeniorWeatherService {
    * Fetch weather and air quality from Open-Meteo (100% free open API) and build senior health advisories
    */
   public static async getSeniorAdvisory(
-    lat: number = 37.7749, // Default: San Francisco Bay Area
+    lat: number = 37.7749,
     lon: number = -122.4194,
-    cityName: string = 'San Francisco Bay Area'
+    cityName: string = 'Your Location'
   ): Promise<SeniorWeatherAdvisory> {
     try {
       // 1. Fetch current weather and hourly forecast from Open-Meteo
@@ -56,13 +56,13 @@ export class SeniorWeatherService {
       const currentW = weatherRes?.current || {};
       const currentAqi = aqiRes?.current || {};
 
-      const tempF = Math.round(currentW.temperature_2m || 68);
+      const tempF = Math.round(currentW.temperature_2m ?? 68);
       const tempC = Math.round(((tempF - 32) * 5) / 9);
-      const humidity = Math.round(currentW.relative_humidity_2m || 55);
-      const windSpeed = Math.round(currentW.wind_speed_10m || 8);
-      const weatherCode = currentW.weather_code || 0;
-      const usAqi = Math.round(currentAqi.us_aqi || 28);
-      const pm25 = Math.round(currentAqi.pm2_5 || 8);
+      const humidity = Math.round(currentW.relative_humidity_2m ?? 55);
+      const windSpeed = Math.round(currentW.wind_speed_10m ?? 8);
+      const weatherCode = currentW.weather_code ?? 0;
+      const usAqi = Math.round(currentAqi.us_aqi ?? 28);
+      const pm25 = Math.round(currentAqi.pm2_5 ?? 8);
 
       const conditionInfo = this.getWeatherCondition(weatherCode);
 
@@ -162,7 +162,7 @@ export class SeniorWeatherService {
           weatherCondition: conditionInfo.label,
           weatherEmoji: conditionInfo.emoji,
           humidity,
-          uvIndex: Math.round(currentAqi.uv_index || 3),
+          uvIndex: Math.round(currentAqi.uv_index ?? 3),
           windMph: windSpeed,
         },
         airQuality: {

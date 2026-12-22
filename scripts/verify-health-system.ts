@@ -1,5 +1,7 @@
 import { HealthAnalyticsService } from '../src/services/healthAnalytics';
 import { HealthStorageService, DEFAULT_PROFILE } from '../src/services/healthStorage';
+import { LocationService, GLOBAL_CITY_HUBS } from '../src/services/locationService';
+import { WeatherHealthService } from '../src/services/weatherHealthService';
 import { CheckInRecord } from '../src/types/health';
 
 function assert(condition: boolean, message: string) {
@@ -86,4 +88,26 @@ const remindersQueryRes = HealthAnalyticsService.queryRetrospective(
 assert(remindersQueryRes.answer.includes('urgent reminder'), 'Retrospective assistant answers urgent reminders query');
 assert(remindersQueryRes.bulletPoints.some(b => b.includes('Urgent')), 'Reminders categorized correctly in bullet points');
 
-console.log('\n🎉 ALL 13 HEALTH SYSTEM VERIFICATION TESTS PASSED SUCCESSFULLY!\n');
+console.log('\n--- 4. Testing Global Location & Distance Service ---');
+assert(GLOBAL_CITY_HUBS.length >= 20, `Global city hubs populated (${GLOBAL_CITY_HUBS.length} cities)`);
+assert(LocationService.matchCityFromText('Milan') === undefined, 'Milan alone does not falsely match LA');
+assert(LocationService.matchCityFromText('Dallas, TX') === undefined, 'Dallas does not falsely match LA');
+assert(LocationService.matchCityFromText('Holland')?.id === 'amsterdam', 'Holland matches Amsterdam');
+assert(LocationService.matchCityFromText('Berlin, 10115')?.id === 'berlin', 'Berlin postal code matches Berlin');
+assert(LocationService.matchCityFromText('Tokyo, Japan')?.id === 'tokyo', 'Tokyo matches Tokyo');
+assert(LocationService.matchCityFromText('Sydney, Australia')?.id === 'sydney', 'Sydney matches Sydney');
+assert(LocationService.matchCityFromText('Los Angeles, CA')?.id === 'los_angeles', 'Los Angeles matches Los Angeles');
+const distParisBerlin = LocationService.calculateDistanceKm(48.8566, 2.3522, 52.52, 13.405);
+assert(distParisBerlin > 850 && distParisBerlin < 900, `Paris–Berlin distance accurate (${Math.round(distParisBerlin)} km)`);
+assert(LocationService.findNearestCity(51.5, -0.12).city.id === 'london', 'Nearest city to (51.5, -0.12) is London');
+
+console.log('\n--- 5. Testing Weather Fallback & Global Happenings Catalog ---');
+const fallbackWeather = WeatherHealthService.getLocalFallbackAdvisory('Berlin', 52.52, 13.405);
+assert(fallbackWeather.location.city === 'Berlin', 'Weather fallback preserves requested city');
+assert(fallbackWeather.location.latitude === 52.52 && fallbackWeather.location.longitude === 13.405, 'Weather fallback preserves requested coordinates');
+const allEvents = HealthStorageService.generateSampleBayAreaEvents();
+const uniqueContinents = new Set(allEvents.map((e) => e.continent).filter(Boolean));
+assert(allEvents.some((e) => e.id.startsWith('gl-')), 'Global events are included in catalog');
+assert(uniqueContinents.size === 5, `All 5 major continent groups represented (${uniqueContinents.size}/5)`);
+
+console.log('\n🎉 ALL HEALTH SYSTEM, GEOLOCATION & GLOBAL QA TESTS PASSED SUCCESSFULLY!\n');

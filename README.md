@@ -27,12 +27,13 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
   - Query health history in plain English (e.g., *"When did my fatigue start?"*, *"How has my blood pressure changed this week?"*).
 
 - **🌤️ Senior Weather & Air Quality Health Advisory:**
-  - Hyper-local weather, temperature, humidity, and Air Quality Index (AQI) analysis tailored for senior respiratory and outdoor safety.
+  - Hyper-local, geolocated weather, temperature (`°C` / `°F` toggle), humidity, UV index, and Air Quality Index (AQI) analysis tailored for senior respiratory and outdoor safety.
+  - Auto-refreshes whenever your GPS or Settings location changes.
 
-- **🏃 Physical Activities, Reminders & Bay Area Events:**
+- **🏃 Physical Activities, Reminders & Global Events:**
   - Low-impact exercise & activity tracker.
   - Reminders & task manager with voice playback ("Task Voicemail Speaker").
-  - Curated Bay Area senior-friendly events, activities, and nature walks.
+  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining across **21 major cities worldwide** (North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, and one-tap **Discover Live Local** AI search.
 
 - **🥗 Healthy & Low-Sodium Recipe Generator:**
   - Heart-healthy meal ideas and customized recipes based on dietary preferences.
@@ -43,9 +44,10 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
   - Adaptive atmospheric themes with system-aware Dark & Light mode support.
 
 - **🔒 Local-First Privacy & Security:**
-  - Local authentication and client-side credential encryption.
-  - SQLite backend database with automated snapshots and backup support.
-  - Offline heuristic fallbacks when cloud AI is not connected.
+  - Local authentication and client-side **AES-GCM 256-bit** encryption with startup pre-hydration.
+  - Origin-safe CORS middleware (`ALLOWED_ORIGINS` env var for production; localhost/LAN in development).
+  - SQLite backend database with automated snapshots and backup support (excluded from Git via `.gitignore`).
+  - React `ErrorBoundary` recovery screen and offline heuristic fallbacks when cloud AI is not connected.
 
 ---
 
@@ -88,7 +90,9 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
    Add your Google Gemini API key:
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
-   PORT=3001
+   PORT=3005
+   # Optional for production deployments:
+   # ALLOWED_ORIGINS=https://your-domain.com
    ```
    > **Note:** If no Gemini API key is provided, the application runs gracefully with local heuristic fallbacks.
 
@@ -104,7 +108,7 @@ npm run dev
 ```
 
 - **Frontend:** `http://localhost:5173` (or the port indicated by Vite)
-- **Backend API:** `http://localhost:3001` (or your configured `PORT`)
+- **Backend API:** `http://localhost:3005` (or your configured `PORT`)
 
 ### Running Separately
 
@@ -135,10 +139,10 @@ npm run preview
 
 ## 🧪 Verification & Testing
 
-Run the included verification script to test health analytics, daily summary calculations, smart risk alerts, and retrospective query heuristics:
+Run the automated verification suite to test health analytics, daily summary calculations, smart risk alerts, retrospective query heuristics, global geolocation matching, distance math, and weather fallbacks:
 
 ```bash
-npx tsx scripts/verify-health-system.ts
+npm test
 ```
 
 ---
@@ -170,12 +174,13 @@ npx tsx scripts/verify-health-system.ts
 │   │   ├── activities/         # Exercise & physical activity tracker
 │   │   ├── recipes/            # Heart-healthy meal ideas
 │   │   ├── reminders/          # Voice task player & reminders
-│   │   ├── happenings/         # Senior-friendly Bay Area events
-│   │   ├── common/             # Avatars, weather cards, header
+│   │   ├── happenings/         # Global & geolocated senior-friendly events
+│   │   ├── common/             # Avatars, weather cards, error boundary, header
 │   │   ├── layout/             # Sidebar, top bar, mobile navigation
-│   │   ├── settings/           # Profile preferences & text scaling
+│   │   ├── settings/           # Profile preferences, GPS detect & text scaling
 │   │   └── auth/               # Secure login & registration
-│   └── services/               # Analytics, encryption, speech, storage
+│   ├── data/                   # Global curated senior-friendly outings dataset
+│   └── services/               # Analytics, geolocation, encryption, speech, storage
 └── scripts/                    # Automated verification and health test scripts
 ```
 

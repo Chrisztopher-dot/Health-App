@@ -60,7 +60,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
     { id: 'reminders', label: 'Reminders & Tasks', icon: CalendarClock },
     { id: 'assistant', label: 'Voice & Text Assistant', icon: Bot, badge: 'AI' },
     { id: 'scanner', label: 'AI Food Scanner', icon: Camera, badge: 'AI' },
-    { id: 'happenings', label: 'Bay Area Events', icon: Compass },
+    { id: 'happenings', label: 'Local & World Events', icon: Compass },
     { id: 'alerts', label: 'Risk Alerts', icon: Bell, badge: alertCount > 0 ? alertCount : undefined },
     { id: 'settings', label: 'Settings & Medications', icon: Settings },
   ];
