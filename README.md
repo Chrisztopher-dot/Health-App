@@ -22,9 +22,9 @@ A local-first, voice-friendly health and wellness platform built with **React 18
   <a href="https://myhealthsafe.onrender.com"><strong>🌐 Live App</strong></a> •
   <a href="#-capabilities">Capabilities</a> •
   <a href="#-architecture">Architecture</a> •
+  <a href="#-engineering-workflow--outcomes">Workflow</a> •
   <a href="#-security--privacy">Security</a> •
   <a href="#-quick-start">Quick Start</a> •
-  <a href="#-commands">Commands</a> •
   <a href="#-project-structure">Structure</a>
 </p>
 
@@ -88,6 +88,22 @@ flowchart LR
   Weather --> OpenMeteo["Open-Meteo API"]
   Gemini --> GoogleAI["Google Gemini API"]
 ```
+
+---
+
+## 🧪 Engineering Workflow & Outcomes
+
+Built and iterated using a production-minded workflow focused on **security**, **performance**, and **maintainability**:
+
+| Focus | Decision & Measurable Result |
+| :--- | :--- |
+| **Security Hardening** | Audited repo & bundle → moved `@google/genai` strictly server-side (`0` API keys in `dist/`), added origin-safe CORS (`ALLOWED_ORIGINS`), input range validation, and AES-GCM startup pre-hydration. |
+| **Bundle Optimization** | Removed SDK from client + split chunks (`recharts`, `lucide-react`, global data, lazy Leaflet map) → `foodScannerService` **518 kB → 26 kB (-95%)**, main `index` **790 kB → 277 kB (-65%)**. |
+| **Global Refactor** | Replaced single-region hardcoded data with a geolocated **21-city / 5-continent** architecture, Haversine distance sorting, word-boundary city matching, `°C`/`°F` & `km`/`mi` toggles, and 4 languages (`en`/`es`/`de`/`zh`). |
+| **Reliability & QA** | Fixed async decryption race conditions, falsy-zero weather metrics, and compact mobile layout truncations; added React `ErrorBoundary` and **`npm test` (27/27 passing)**. |
+| **CI-Ready Deployment** | Single-service Express build serving `dist/` + `/api/*` via [render.yaml](render.yaml) with automatic HTTPS and `/api/health-check` monitoring. |
+
+> **Recruiter Note:** The live demo runs on Render's free tier, so the first request after inactivity may take ~20–30 seconds to wake up. All core features also work locally via `npm run dev` with or without a Gemini API key.
 
 ---
 
