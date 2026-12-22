@@ -875,7 +875,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
         </div>
 
         {/* Category Pills Filter */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1">
           {CATEGORY_OPTIONS.map((cat) => (
             <button
               key={cat.key}

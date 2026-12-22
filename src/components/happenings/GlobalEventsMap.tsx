@@ -30,12 +30,17 @@ export const GlobalEventsMap: React.FC<GlobalEventsMapProps> = ({
     const map = L.map(mapContainerRef.current, {
       center: initialCenter,
       zoom: initialZoom,
+      minZoom: 2,
+      maxBounds: [[-85, -180], [85, 180]],
+      maxBoundsViscosity: 1.0,
+      worldCopyJump: false,
       scrollWheelZoom: true,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 18,
+      noWrap: true,
     }).addTo(map);
 
     layerGroupRef.current = L.layerGroup().addTo(map);

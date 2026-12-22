@@ -46,7 +46,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
     },
     {
       id: 'timeline',
-      label: 'Meds & Vitals',
+      label: 'Vitals',
       icon: Activity,
     },
     {

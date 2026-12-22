@@ -201,7 +201,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </div>
                 )}
               </div>
-              <p className="text-xs text-slate-400 font-medium truncate hidden sm:block mt-0.5">
+              <p className="text-xs text-slate-400 font-medium truncate hidden lg:block mt-0.5">
                 {currentTabInfo.subtitle}
               </p>
             </div>
