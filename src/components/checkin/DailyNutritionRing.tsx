@@ -1,7 +1,22 @@
 import React, { useMemo } from 'react';
-import { CheckInRecord } from '../../types/health';
-import { FoodScannerService } from '../../services/foodScannerService';
+import { CheckInRecord, ScannedFoodResult } from '../../types/health';
 import { Droplets, Camera, Flame, AlertTriangle } from 'lucide-react';
+
+const SCAN_HISTORY_KEY = 'health_app_food_scan_history_v1';
+
+function readTodayScans(): ScannedFoodResult[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(SCAN_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const todayPrefix = new Date().toISOString().split('T')[0];
+    return parsed.filter((s: ScannedFoodResult) => s.timestamp?.startsWith(todayPrefix));
+  } catch {
+    return [];
+  }
+}
 
 interface DailyNutritionRingProps {
   todayRecord: CheckInRecord | null;
@@ -56,10 +71,7 @@ export const DailyNutritionRing: React.FC<DailyNutritionRingProps> = ({
   onScanFood,
 }) => {
   const stats = useMemo(() => {
-    const todayPrefix = new Date().toISOString().split('T')[0];
-    const scans = FoodScannerService.getScanHistory().filter((s) =>
-      s.timestamp?.startsWith(todayPrefix)
-    );
+    const scans = readTodayScans();
     const totalSodiumMg = scans.reduce(
       (sum, s) => sum + (s.sodiumMg || 0) * (s.portionMultiplier || 1),
       0

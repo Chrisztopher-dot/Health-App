@@ -10,6 +10,7 @@ import { HealthStorageService } from './services/healthStorage';
 import { HealthAnalyticsService } from './services/healthAnalytics';
 import { ThemeService } from './services/themeService';
 import { SpeechService } from './services/speechService';
+import { NotificationService } from './services/notificationService';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileNav } from './components/layout/MobileNav';
@@ -99,6 +100,11 @@ export const App: React.FC = () => {
       voicePitch: profile.voicePitch || 1.0,
     });
   }, [profile.voicePersona, profile.voiceId, profile.voicePitch]);
+
+  // Periodically check for due local push reminders while app is open
+  useEffect(() => {
+    return NotificationService.startReminderScheduler(() => HealthStorageService.getAllReminders());
+  }, []);
 
   // Reactive listener for OS system dark/light mode
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
