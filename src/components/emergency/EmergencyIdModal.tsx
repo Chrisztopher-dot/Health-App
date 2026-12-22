@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { UserProfile } from '../../types/health';
 import {
   X,
@@ -11,6 +12,8 @@ import {
   UserCheck,
   Edit3,
   Droplets,
+  Printer,
+  QrCode,
 } from 'lucide-react';
 
 interface EmergencyIdModalProps {
@@ -26,12 +29,35 @@ export const EmergencyIdModal: React.FC<EmergencyIdModalProps> = ({
   profile,
   onEditInSettings,
 }) => {
-  if (!isOpen) return null;
-
   const allergies = profile.allergies || [];
   const conditions = profile.medicalConditions || [];
   const contacts = profile.emergencyContacts || [];
   const activeMeds = (profile.medications || []).filter((m) => m.active !== false);
+
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const lines = [
+      `EMERGENCY MEDICAL ID`,
+      `Name: ${profile.name} (Age ${profile.age})`,
+      `Blood Type: ${profile.bloodType || 'Unknown'}`,
+      `Allergies: ${allergies.length ? allergies.join(', ') : 'None listed'}`,
+      `Conditions: ${conditions.length ? conditions.join(', ') : 'None listed'}`,
+      `Meds: ${activeMeds.length ? activeMeds.map((m) => `${m.name} ${m.dosage}`).join('; ') : 'None listed'}`,
+      contacts[0] ? `ICE: ${contacts[0].name} (${contacts[0].relationship}) ${contacts[0].phone}` : '',
+      profile.primaryPhysician?.name ? `MD: ${profile.primaryPhysician.name} ${profile.primaryPhysician.phone}` : '',
+      profile.advanceDirectiveNote ? `Directive: ${profile.advanceDirectiveNote}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    QRCode.toDataURL(lines, { width: 180, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
+  }, [isOpen, profile]);
+
+  if (!isOpen) return null;
 
   return (
     <div
@@ -295,10 +321,31 @@ export const EmergencyIdModal: React.FC<EmergencyIdModalProps> = ({
               <p className="text-sm text-slate-200 font-medium">{profile.advanceDirectiveNote}</p>
             </div>
           )}
+
+          {/* Scannable Emergency QR Code */}
+          {qrDataUrl && (
+            <div className="bg-slate-950 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <img
+                src={qrDataUrl}
+                alt="Emergency Medical ID QR Code"
+                className="w-28 h-28 rounded-xl bg-white p-1.5 border border-slate-700 flex-shrink-0"
+              />
+              <div className="space-y-1.5 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-300">
+                  <QrCode className="w-4 h-4" />
+                  <span>Scannable Responder QR Card</span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  First responders or family can scan this QR code with any phone camera to view your blood type, allergies, active medications, and emergency contacts — even offline.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
         <div className="bg-slate-950 border-t border-slate-800 px-5 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -308,8 +355,17 @@ export const EmergencyIdModal: React.FC<EmergencyIdModalProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm transition-colors cursor-pointer"
           >
             <Edit3 className="w-4 h-4" />
-            <span>Edit Medical ID</span>
+            <span>Edit</span>
           </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Card</span>
+          </button>
+          </div>
           <a
             href="tel:911"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm transition-colors shadow-md"

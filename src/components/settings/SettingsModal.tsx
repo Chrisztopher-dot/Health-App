@@ -4,6 +4,7 @@ import { SpeechService, CURATED_VOICE_PERSONAS } from '../../services/speechServ
 import { BackupService } from '../../services/backupService';
 import { HealthStorageService } from '../../services/healthStorage';
 import { LocationService } from '../../services/locationService';
+import { NotificationService } from '../../services/notificationService';
 import { LANGUAGE_OPTIONS } from '../../services/i18nService';
 import { 
   X, 
@@ -61,6 +62,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [conditionsText, setConditionsText] = useState<string>((profile.medicalConditions || []).join(', '));
   const [isDetectingLoc, setIsDetectingLoc] = useState<boolean>(false);
   const [locStatusMsg, setLocStatusMsg] = useState<string | null>(null);
+  const [notifEnabled, setNotifEnabled] = useState<boolean>(() => NotificationService.isEnabled());
+  const [notifMsg, setNotifMsg] = useState<string | null>(null);
+
+  const handleToggleNotifications = async () => {
+    setNotifMsg(null);
+    if (!NotificationService.isSupported()) {
+      setNotifMsg('Browser notifications are not supported on this device.');
+      return;
+    }
+    if (notifEnabled) {
+      NotificationService.disable();
+      setNotifEnabled(false);
+      setNotifMsg('Local push reminders paused.');
+    } else {
+      const granted = await NotificationService.requestPermissionAndEnable();
+      setNotifEnabled(granted);
+      setNotifMsg(
+        granted
+          ? 'Local push reminders enabled!'
+          : 'Notification permission was blocked by the browser.'
+      );
+    }
+  };
 
   const handleDetectLocation = async () => {
     setIsDetectingLoc(true);
@@ -1066,6 +1090,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-slate-200 animate-fadeIn">
                 {backupStatus}
               </div>
+            )}
+          </div>
+
+          {/* Local Push Notification Reminders */}
+          <div className="space-y-3 pt-4 border-t border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-black uppercase text-slate-300 tracking-wider">
+                  Local Push Reminders
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Gentle on-device browser alerts for medications, hydration, and daily walks.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleNotifications}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+                    notifEnabled
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      : 'bg-slate-950 text-slate-200 border-slate-700 hover:bg-slate-800'
+                  }`}
+                >
+                  {notifEnabled ? 'Enabled ✓' : 'Enable Reminders'}
+                </button>
+                {notifEnabled && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      NotificationService.sendNotification(
+                        'Hydration & Walk Check',
+                        'Remember a glass of water and check today’s best outdoor walking window.'
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
+                  >
+                    Test Alert
+                  </button>
+                )}
+              </div>
+            </div>
+            {notifMsg && (
+              <p className="text-xs font-semibold text-emerald-300">{notifMsg}</p>
             )}
           </div>
 

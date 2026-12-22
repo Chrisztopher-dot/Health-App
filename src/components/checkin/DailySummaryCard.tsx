@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { CheckInRecord, DailySummary, UserProfile } from '../../types/health';
 import { SpeechService } from '../../services/speechService';
 import { WeatherHealthCard } from '../common/WeatherHealthCard';
+import { DailyNutritionRing } from './DailyNutritionRing';
 import { 
   CheckCircle2, 
   Sparkles, 
@@ -188,6 +189,9 @@ export const DailySummaryCard: React.FC<DailySummaryCardProps> = ({
 
         </div>
       </div>
+
+      {/* Daily Nutrition & Hydration Budget Rings */}
+      <DailyNutritionRing todayRecord={record} onScanFood={onGoToScanner} />
 
       {/* Senior Weather & Environmental Card */}
       <WeatherHealthCard />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import {
   UserProfile,
   BayAreaEvent,
@@ -39,7 +39,13 @@ import {
   X,
   Loader2,
   AlertCircle,
+  Map as MapIcon,
+  LayoutGrid,
 } from 'lucide-react';
+
+const GlobalEventsMap = lazy(() =>
+  import('./GlobalEventsMap').then((m) => ({ default: m.GlobalEventsMap }))
+);
 
 interface BayAreaHappeningsProps {
   profile: UserProfile;
@@ -80,6 +86,7 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
   const [showBookmarksOnly, setShowBookmarksOnly] = useState<boolean>(false);
   const [sortByDistance, setSortByDistance] = useState<boolean>(true);
   const [useMiles, setUseMiles] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
 
   // Geolocation State
   const [userLocation, setUserLocation] = useState<ResolvedLocation | null>(() =>
@@ -699,6 +706,19 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
               >
                 {useMiles ? 'mi' : 'km'}
               </button>
+
+              <button
+                onClick={() => setViewMode((v) => (v === 'grid' ? 'map' : 'grid'))}
+                className={`px-3 py-2.5 rounded-xl text-xs font-black border flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all ${
+                  viewMode === 'map'
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
+                }`}
+                title="Toggle interactive map view"
+              >
+                {viewMode === 'map' ? <LayoutGrid className="w-3.5 h-3.5" /> : <MapIcon className="w-3.5 h-3.5" />}
+                <span>{viewMode === 'map' ? 'Grid' : 'Map'}</span>
+              </button>
             </div>
           </div>
 
@@ -870,6 +890,23 @@ export const BayAreaHappenings: React.FC<BayAreaHappeningsProps> = ({ profile })
             </button>
           ))}
         </div>
+
+        {/* Interactive Map View */}
+        {viewMode === 'map' && filteredEvents.length > 0 && (
+          <Suspense
+            fallback={
+              <div className="h-[420px] rounded-3xl border border-slate-800 bg-slate-950/70 flex items-center justify-center text-slate-400 text-sm font-bold">
+                Loading interactive map...
+              </div>
+            }
+          >
+            <GlobalEventsMap
+              events={filteredEvents}
+              userLocation={userLocation}
+              useMiles={useMiles}
+            />
+          </Suspense>
+        )}
 
         {/* Events Grid */}
         {filteredEvents.length === 0 ? (
