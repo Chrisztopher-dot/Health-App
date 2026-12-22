@@ -15,6 +15,7 @@ A local-first, voice-friendly health and wellness platform built with **React 18
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" />
   <img alt="Gemini AI" src="https://img.shields.io/badge/Gemini_AI-Server--Side_Proxy-4285F4?style=flat-square&logo=google&logoColor=white" />
   <img alt="Tests" src="https://img.shields.io/badge/Tests-27%2F27_passing-10b981?style=flat-square" />
+  <a href="https://myhealthsafe.onrender.com"><img alt="Live on Render" src="https://img.shields.io/badge/Live-Render_HTTPS-46E3B7?style=flat-square&logo=render&logoColor=0f172a" /></a>
 </p>
 
 <p>
@@ -95,6 +96,7 @@ flowchart LR
 | Layer | Protection |
 | :--- | :--- |
 | **API Keys** | `GEMINI_API_KEY` stays **strictly server-side** — zero keys in the frontend `dist/` bundle, tracked files, or Git history. |
+| **Deployment** | Live public **HTTPS** via [Render](https://myhealthsafe.onrender.com) (`render.yaml` blueprint, single service serving `dist/` + `/api/*`, healthcheck at `/api/health-check`). |
 | **Local Data** | Sensitive client records are encrypted at rest with **Web Crypto AES-GCM 256-bit** and pre-hydrated before first render. |
 | **Authentication** | Local account protection using **PBKDF2** salted password hashing. |
 | **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production) and validated coordinate/query parameters. |
