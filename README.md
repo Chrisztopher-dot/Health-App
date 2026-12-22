@@ -18,6 +18,7 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 - **🤖 Multimodal AI Food Scanner & Dining Assistant:**
   - Real-time camera snapshots and image upload for meal scanning.
   - Gemini AI analysis of nutritional breakdown, low-sodium suitability, allergens, and senior dietary guidance.
+  - Daily **Sodium, Calorie & Hydration Budget Rings** connected directly to scanned meals and hydration tracking.
 
 - **🚨 Smart Risk Alerts & Clinical Summaries:**
   - Real-time rule-based and AI-driven detection of health anomalies (gradual blood pressure elevation, missed medication clusters, recurring dizziness/fatigue).
@@ -33,7 +34,8 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 - **🏃 Physical Activities, Reminders & Global Events:**
   - Low-impact exercise & activity tracker.
   - Reminders & task manager with voice playback ("Task Voicemail Speaker").
-  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining across **21 major cities worldwide** (North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, and one-tap **Discover Live Local** AI search.
+  - Geolocated senior-friendly events, accessible gardens, farmers markets, concerts, and low-sodium dining across **21 major cities worldwide** (North America, Europe, Asia-Pacific, Latin America, Middle East & Africa) with distance sorting (`km` / `mi`), continent filters, an **interactive OpenStreetMap / Leaflet Map view**, and one-tap **Discover Live Local** AI search.
+  - Local browser **Push Notification Reminders** (gentle on-device alerts for medications, hydration, and daily walks).
 
 - **🥗 Healthy & Low-Sodium Recipe Generator:**
   - Heart-healthy meal ideas and customized recipes based on dietary preferences.
@@ -45,6 +47,7 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 
 - **🔒 Local-First Privacy & Security:**
   - Local authentication and client-side **AES-GCM 256-bit** encryption with startup pre-hydration.
+  - Scannable offline **Emergency Medical ID QR Code** & printable wallet card (blood type, allergies, conditions, active meds, contacts).
   - Origin-safe CORS middleware (`ALLOWED_ORIGINS` env var for production; localhost/LAN in development).
   - SQLite backend database with automated snapshots and backup support (excluded from Git via `.gitignore`).
   - React `ErrorBoundary` recovery screen and offline heuristic fallbacks when cloud AI is not connected.
@@ -53,7 +56,7 @@ A thoughtful, AI-powered health monitoring and daily check-in application tailor
 
 ## 🛠️ Tech Stack
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, Canvas Confetti
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, Leaflet (OpenStreetMap), QRCode, Canvas Confetti
 - **Backend:** Node.js, Express, TSX, SQLite (`better-sqlite3`)
 - **AI & Multimodal:** `@google/generative-ai` (Google Gemini 1.5 Flash)
 - **Audio & Accessibility:** Web Speech API (SpeechSynthesis & SpeechRecognition)
