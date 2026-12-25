@@ -10,6 +10,7 @@ services:
       PORT: "3005"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:3005}"
+      ALLOW_UNAUTH_SERVER_SYNC: "${ALLOW_UNAUTH_SERVER_SYNC:-false}"
     volumes:
       - health_data:/app/server/data
     healthcheck:

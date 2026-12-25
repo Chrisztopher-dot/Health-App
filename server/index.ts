@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -12,8 +13,62 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3005;
+const isProduction = process.env.NODE_ENV === 'production';
+// Unauthenticated shared SQLite routes are enabled for local dev only unless explicitly opted in.
+const allowUnauthServerSync = !isProduction || process.env.ALLOW_UNAUTH_SERVER_SYNC === 'true';
+
+const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'video/webm',
+  'video/mp4',
+]);
+
+app.disable('x-powered-by');
 // Trust single reverse proxy hop (e.g., Render) so req.ip reflects the client IP for rate limiting
 app.set('trust proxy', 1);
+
+// Security headers (keep camera, microphone, and geolocation allowed for same-origin features)
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+  if (isProduction) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+function requireServerSyncEnabled(_req: Request, res: Response, next: NextFunction): void {
+  if (!allowUnauthServerSync) {
+    res.status(403).json({
+      error: 'Server-side storage sync is disabled in this public environment. Data stays encrypted locally in your browser.',
+    });
+    return;
+  }
+  next();
+}
+
+function requireAdminKey(req: Request, res: Response, next: NextFunction): void {
+  const expectedKey = process.env.ADMIN_API_KEY;
+  if (!expectedKey) {
+    res.status(403).json({ error: 'Access denied.' });
+    return;
+  }
+  const authHeader = req.headers.authorization || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const expectedBuf = Buffer.from(expectedKey);
+  const providedBuf = Buffer.from(provided);
+  if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+    res.status(403).json({ error: 'Access denied.' });
+    return;
+  }
+  next();
+}
 
 // Lightweight in-memory fixed-window rate limiter to protect AI endpoints from abuse & runaway API costs
 function createRateLimiter(options: { windowMs: number; max: number; message: string }) {
@@ -83,9 +138,9 @@ app.use(
     },
   })
 );
-// 50mb body limit for high-res food camera snapshots & video frames
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// 20mb body limit for resized camera snapshots & pill bottle photos
+app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
 // 1. Health & Config Status Check
 app.get('/api/health-check', (_req: Request, res: Response) => {
@@ -103,22 +158,27 @@ app.get('/api/health-check', (_req: Request, res: Response) => {
       ? 'Database connectivity check failed.'
       : geminiConfigured
         ? 'Gemini Multimodal AI is active and ready!'
-        : 'Server is running in Local Heuristic Fallback mode. Add GEMINI_API_KEY to .env for real-time cloud AI.',
+        : 'Server is running in Local Heuristic Fallback mode.',
   });
 });
 
 // 2. Multimodal Food & Video Scan Endpoint
 app.post('/api/scan-food', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { image, mimeType, hint, profile } = req.body;
+  const { image, mimeType, hint, profile } = req.body || {};
 
-  if (!image) {
+  if (!image || typeof image !== 'string') {
     res.status(400).json({ error: 'Image base64 data is required.' });
     return;
   }
 
+  const safeMimeType = typeof mimeType === 'string' && ALLOWED_MEDIA_MIME_TYPES.has(mimeType)
+    ? mimeType
+    : 'image/jpeg';
+  const safeHint = typeof hint === 'string' ? hint.slice(0, 300) : undefined;
+
   if (!GeminiBackendService.isConfigured()) {
     res.status(503).json({
-      error: 'GEMINI_API_KEY not configured.',
+      error: 'Cloud AI is not configured on this server.',
       fallbackNeeded: true,
     });
     return;
@@ -127,8 +187,8 @@ app.post('/api/scan-food', aiRateLimiter, async (req: Request, res: Response): P
   try {
     const analysis = await GeminiBackendService.analyzeFood(
       image,
-      mimeType || 'image/jpeg',
-      hint,
+      safeMimeType,
+      safeHint,
       profile
     );
     res.json({
@@ -138,7 +198,7 @@ app.post('/api/scan-food', aiRateLimiter, async (req: Request, res: Response): P
   } catch (error: any) {
     console.error('Gemini Food Scan Error:', error?.message || error);
     res.status(500).json({
-      error: error?.message || 'Failed to analyze food plate with Gemini AI.',
+      error: 'Failed to analyze food plate with Gemini AI.',
       fallbackNeeded: true,
     });
   }
@@ -146,16 +206,19 @@ app.post('/api/scan-food', aiRateLimiter, async (req: Request, res: Response): P
 
 // 3. Conversational Check-In Endpoint
 app.post('/api/chat-checkin', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { messages, userMessage, profile } = req.body;
+  const { messages, userMessage, profile } = req.body || {};
 
-  if (!userMessage) {
+  if (!userMessage || typeof userMessage !== 'string' || !userMessage.trim()) {
     res.status(400).json({ error: 'User message is required.' });
     return;
   }
 
+  const safeMessage = userMessage.trim().slice(0, 2000);
+  const safeMessages = Array.isArray(messages) ? messages.slice(-20) : [];
+
   if (!GeminiBackendService.isConfigured()) {
     res.status(503).json({
-      error: 'GEMINI_API_KEY not configured.',
+      error: 'Cloud AI is not configured on this server.',
       fallbackNeeded: true,
     });
     return;
@@ -163,8 +226,8 @@ app.post('/api/chat-checkin', aiRateLimiter, async (req: Request, res: Response)
 
   try {
     const reply = await GeminiBackendService.generateCheckInResponse(
-      messages || [],
-      userMessage,
+      safeMessages,
+      safeMessage,
       profile
     );
     res.json({
@@ -174,7 +237,7 @@ app.post('/api/chat-checkin', aiRateLimiter, async (req: Request, res: Response)
   } catch (error: any) {
     console.error('Gemini Chat CheckIn Error:', error?.message || error);
     res.status(500).json({
-      error: error?.message || 'Failed to generate chat response.',
+      error: 'Failed to generate chat response.',
       fallbackNeeded: true,
     });
   }
@@ -182,35 +245,39 @@ app.post('/api/chat-checkin', aiRateLimiter, async (req: Request, res: Response)
 
 // 4. Retrospective Health Query Endpoint
 app.post('/api/timeline-query', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { question, history, profile } = req.body;
+  const { question, history, profile } = req.body || {};
 
-  if (!question) {
+  if (!question || typeof question !== 'string' || !question.trim()) {
     res.status(400).json({ error: 'Question is required.' });
     return;
   }
 
+  const safeQuestion = question.trim().slice(0, 1000);
+
   if (!GeminiBackendService.isConfigured()) {
     res.status(503).json({
-      error: 'GEMINI_API_KEY not configured.',
+      error: 'Cloud AI is not configured on this server.',
       fallbackNeeded: true,
     });
     return;
   }
 
   try {
-    // Use SQLite FTS5 to retrieve only relevant history snippets when available
+    // Only pull from server SQLite FTS5 when shared server sync is enabled (local dev / opted-in)
     let contextHistory = Array.isArray(history) ? history.slice(-30) : [];
-    try {
-      const ftsMatches = HealthDatabaseService.searchCheckInsFTS(question, 20);
-      if (ftsMatches.length > 0) {
-        contextHistory = ftsMatches;
+    if (allowUnauthServerSync) {
+      try {
+        const ftsMatches = HealthDatabaseService.searchCheckInsFTS(safeQuestion, 20);
+        if (ftsMatches.length > 0) {
+          contextHistory = ftsMatches;
+        }
+      } catch {
+        // Fallback to client-provided slice if SQLite FTS isn't populated yet
       }
-    } catch {
-      // Fallback to client-provided slice if SQLite FTS isn't populated yet
     }
 
     const answer = await GeminiBackendService.answerHealthHistoryQuery(
-      question,
+      safeQuestion,
       contextHistory,
       profile
     );
@@ -222,7 +289,7 @@ app.post('/api/timeline-query', aiRateLimiter, async (req: Request, res: Respons
   } catch (error: any) {
     console.error('Gemini Query Error:', error?.message || error);
     res.status(500).json({
-      error: error?.message || 'Failed to answer query with Gemini AI.',
+      error: 'Failed to answer query with Gemini AI.',
       fallbackNeeded: true,
     });
   }
@@ -230,21 +297,25 @@ app.post('/api/timeline-query', aiRateLimiter, async (req: Request, res: Respons
 
 // 4b. Prescription Pill Bottle Label Scan Endpoint
 app.post('/api/scan-pill-bottle', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { image, mimeType } = req.body;
-  if (!image) {
+  const { image, mimeType } = req.body || {};
+  if (!image || typeof image !== 'string') {
     res.status(400).json({ error: 'Image data is required.' });
     return;
   }
+  const safeMimeType = typeof mimeType === 'string' && ALLOWED_MEDIA_MIME_TYPES.has(mimeType)
+    ? mimeType
+    : 'image/jpeg';
+
   if (!GeminiBackendService.isConfigured()) {
-    res.status(503).json({ error: 'GEMINI_API_KEY not configured.', fallbackNeeded: true });
+    res.status(503).json({ error: 'Cloud AI is not configured on this server.', fallbackNeeded: true });
     return;
   }
   try {
-    const data = await GeminiBackendService.scanPillBottle(image, mimeType || 'image/jpeg');
+    const data = await GeminiBackendService.scanPillBottle(image, safeMimeType);
     res.json({ source: GeminiBackendService.getModelName(), data });
   } catch (error: any) {
     console.error('Pill Bottle Scan Error:', error?.message || error);
-    res.status(500).json({ error: error?.message || 'Failed to scan pill bottle.', fallbackNeeded: true });
+    res.status(500).json({ error: 'Failed to scan pill bottle.', fallbackNeeded: true });
   }
 });
 
@@ -255,7 +326,9 @@ app.get('/api/weather-advisory', async (req: Request, res: Response): Promise<vo
     const parsedLon = req.query.lon !== undefined ? parseFloat(req.query.lon as string) : -122.4194;
     const lat = Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : 37.7749;
     const lon = Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180 ? parsedLon : -122.4194;
-    const city = (req.query.city as string) || 'Your Location';
+    const city = typeof req.query.city === 'string' && req.query.city.trim()
+      ? req.query.city.trim().slice(0, 100)
+      : 'Your Location';
 
     const advisory = await SeniorWeatherService.getSeniorAdvisory(lat, lon, city);
     res.json(advisory);
@@ -274,34 +347,37 @@ app.post('/api/local-events', aiRateLimiter, async (req: Request, res: Response)
     res.status(400).json({ error: 'City name is required.' });
     return;
   }
+  const safeCity = city.trim().slice(0, 100);
+  const safeCountry = typeof country === 'string' ? country.trim().slice(0, 100) : undefined;
+
   if (!GeminiBackendService.isConfigured()) {
-    res.status(503).json({ error: 'GEMINI_API_KEY not configured.', fallbackNeeded: true });
+    res.status(503).json({ error: 'Cloud AI is not configured on this server.', fallbackNeeded: true });
     return;
   }
   try {
-    const parsedLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : undefined;
-    const parsedLon = typeof lon === 'number' && Number.isFinite(lon) ? lon : undefined;
+    const parsedLat = typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : undefined;
+    const parsedLon = typeof lon === 'number' && Number.isFinite(lon) && lon >= -180 && lon <= 180 ? lon : undefined;
     const items = await GeminiBackendService.discoverLocalEvents(
-      city.trim(),
-      typeof country === 'string' ? country.trim() : undefined,
+      safeCity,
+      safeCountry,
       parsedLat,
       parsedLon
     );
     res.json({
       source: GeminiBackendService.getModelName(),
-      city: city.trim(),
+      city: safeCity,
       events: items,
     });
   } catch (error: any) {
     console.error('Local Events Discovery Error:', error?.message || error);
-    res.status(500).json({ error: error?.message || 'Failed to discover local outings.', fallbackNeeded: true });
+    res.status(500).json({ error: 'Failed to discover local outings.', fallbackNeeded: true });
   }
 });
 
-// 6. SQLite Health Data Sync
-app.post('/api/sync', (req: Request, res: Response): void => {
+// 6. SQLite Health Data Sync (disabled in public production by default to prevent cross-user exposure)
+app.post('/api/sync', requireServerSyncEnabled, (req: Request, res: Response): void => {
   try {
-    const result = HealthDatabaseService.syncAllData(req.body);
+    const result = HealthDatabaseService.syncAllData(req.body || {});
     res.json(result);
   } catch (error: any) {
     console.error('Database Sync Error:', error?.message || error);
@@ -310,10 +386,10 @@ app.post('/api/sync', (req: Request, res: Response): void => {
 });
 
 // 7. Create Database Backup Snapshot
-app.post('/api/backup', (_req: Request, res: Response): void => {
+app.post('/api/backup', requireServerSyncEnabled, (_req: Request, res: Response): void => {
   try {
-    const backup = HealthDatabaseService.createBackup();
-    res.json(backup);
+    const { backupData, filename, sizeBytes } = HealthDatabaseService.createBackup();
+    res.json({ backupData, filename, sizeBytes });
   } catch (error: any) {
     console.error('Backup Creation Error:', error?.message || error);
     res.status(500).json({ error: 'Failed to create database backup snapshot.' });
@@ -321,7 +397,7 @@ app.post('/api/backup', (_req: Request, res: Response): void => {
 });
 
 // 8. List Backup Snapshots
-app.get('/api/backups', (_req: Request, res: Response): void => {
+app.get('/api/backups', requireServerSyncEnabled, (_req: Request, res: Response): void => {
   try {
     const backups = HealthDatabaseService.listBackups();
     res.json(backups);
@@ -332,21 +408,28 @@ app.get('/api/backups', (_req: Request, res: Response): void => {
 });
 
 // 9. Restore Database from Backup
-app.post('/api/restore', (req: Request, res: Response): void => {
+app.post('/api/restore', requireServerSyncEnabled, (req: Request, res: Response): void => {
   try {
     const result = HealthDatabaseService.restoreFromBackup(req.body);
     res.json(result);
   } catch (error: any) {
     console.error('Database Restore Error:', error?.message || error);
-    res.status(500).json({ error: error?.message || 'Failed to restore database.' });
+    res.status(400).json({ error: 'Failed to restore database from backup payload.' });
   }
 });
 
 // 10. User Account Registration & Salting / Hashing Persistence
-app.post('/api/auth/register', (req: Request, res: Response): void => {
+app.post('/api/auth/register', requireServerSyncEnabled, (req: Request, res: Response): void => {
   try {
     const user = req.body;
-    if (!user || !user.username || !user.salt || !user.passwordHash) {
+    if (
+      !user ||
+      typeof user.id !== 'string' ||
+      typeof user.username !== 'string' ||
+      typeof user.displayName !== 'string' ||
+      typeof user.salt !== 'string' ||
+      typeof user.passwordHash !== 'string'
+    ) {
       res.status(400).json({ error: 'Invalid user registration payload.' });
       return;
     }
@@ -358,8 +441,8 @@ app.post('/api/auth/register', (req: Request, res: Response): void => {
   }
 });
 
-// 11. Retrieve Registered Users (Sanitized without password hashes)
-app.get('/api/auth/users', (_req: Request, res: Response): void => {
+// 11. Retrieve Registered Users (Admin-only; sanitized without password hashes)
+app.get('/api/auth/users', requireAdminKey, (_req: Request, res: Response): void => {
   try {
     const users = HealthDatabaseService.getAllUsers();
     res.json(users);
@@ -380,6 +463,20 @@ if (fs.existsSync(distPath)) {
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
+
+// Global error handler — avoid leaking stack traces or internal details to clients
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  if (err?.message === 'Origin not allowed by CORS policy') {
+    res.status(403).json({ error: 'Origin not allowed by CORS policy.' });
+    return;
+  }
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'Request payload is too large.' });
+    return;
+  }
+  console.error('Unhandled server error:', err?.message || err);
+  res.status(500).json({ error: 'An unexpected server error occurred.' });
+});
 
 app.listen(PORT, () => {
   console.log(`========================================`);

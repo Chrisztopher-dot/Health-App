@@ -74,7 +74,7 @@ flowchart LR
   subgraph Hosting["Render HTTPS Hosting (Single Service: dist/ + /api/*)"]
     Static["Static Assets\n(dist/ built with Vite)"]
     subgraph API["Express 5 REST API (:3005)"]
-      Guard["CORS, Input Validation\n& AI Rate Limiting"]
+      Guard["Security Headers, CORS,\nValidation & AI Rate Limiting"]
       Health["/api/health-check\n(Status, Uptime & DB Ping)"]
       GeminiProxy["Google Gemini AI Proxy\n(Server-Side Key Only)"]
       WeatherSvc["Weather & AQI Service"]
@@ -128,9 +128,12 @@ Built and iterated using a production-minded workflow focused on **security**, *
 | **Deployment** | Live public **HTTPS** via [Render](https://myhealthsafe.onrender.com) (`render.yaml` blueprint, single service serving `dist/` + `/api/*`, healthcheck at `/api/health-check`). |
 | **Local Data** | Sensitive client records are encrypted at rest with **Web Crypto AES-GCM 256-bit** and pre-hydrated before first render. |
 | **Authentication** | Local account protection using **PBKDF2** salted password hashing. |
-| **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production), per-IP **rate limiting** on AI endpoints (`20 req / 15 min`), and validated coordinate/query parameters. |
+| **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production), HTTP security headers (`HSTS`, `nosniff`, `X-Frame-Options`, `Permissions-Policy`), per-IP **rate limiting** on AI endpoints (`20 req / 15 min`), and validated payloads/query parameters. |
+| **Access Control** | Unauthenticated shared SQLite routes (`/api/sync`, `/api/backup`, `/api/backups`, `/api/restore`, `/api/auth/register`) and cross-user FTS5 lookups are **disabled in production** by default (opt-in via `ALLOW_UNAUTH_SERVER_SYNC=true` for trusted single-user setups); `GET /api/auth/users` requires `ADMIN_API_KEY`. |
 | **Repository** | `.env`, `server/data/*.sqlite*`, `server/data/backups/`, and `dist/` are excluded via `.gitignore`. |
 | **Resilience** | React `ErrorBoundary` recovery UI and offline heuristic fallbacks when cloud AI is unconfigured. |
+
+<sub>**Security Note:** This portfolio demo ships with a seeded local demo login and stores its browser encryption seed (`health_app_device_seed`) in `localStorage` for seamless senior UX. For multi-user clinical or production deployments, replace local auth with server-side session/JWT authentication, per-user database isolation, and remove seeded demo credentials.</sub>
 
 ---
 
@@ -170,6 +173,8 @@ docker compose up --build
 | `PORT` | `3005` | Express backend port. |
 | `VITE_HTTPS` | `false` | Set `true` to enable local HTTPS for live smartphone rear-camera scanning. |
 | `ALLOWED_ORIGINS` | *(localhost/LAN)* | Comma-separated origins allowed by CORS in production. |
+| `ALLOW_UNAUTH_SERVER_SYNC` | `false` *(prod)* / `true` *(dev)* | Opt-in for unauthenticated shared SQLite sync/backup routes in production (kept off by default on public hosts). |
+| `ADMIN_API_KEY` | *(empty)* | Optional bearer token required to access admin-only `GET /api/auth/users`. |
 
 > **Smartphone Live Camera:** Mobile browsers require HTTPS for `getUserMedia`. Add `VITE_HTTPS=true` to `.env`, restart `npm run dev`, and open `https://<your-local-ip>:5173` on your phone.
 
@@ -192,11 +197,17 @@ docker compose up --build
 ## 📂 Project Structure
 
 ```text
+├── .github/
+│   ├── workflows/ci.yml        # GitHub Actions CI (Node 20: npm ci, build, test)
+│   └── dependabot.yml          # Weekly grouped npm dependency updates
+├── Dockerfile                  # Multi-stage node:20-alpine image (non-root user)
+├── docker-compose.yml          # Local container setup with SQLite volume & healthcheck
+├── render.yaml                 # Render HTTPS blueprint (single service)
 ├── public/                     # PWA manifest, icons & service worker (myhealthsafe-v2)
 ├── scripts/
 │   └── verify-health-system.ts # Automated QA suite (npm test)
 ├── server/
-│   ├── index.ts                # Express REST API, CORS & route validation
+│   ├── index.ts                # Express REST API, security headers, CORS, rate limiting & validation
 │   ├── geminiService.ts        # Server-side @google/genai multimodal & text service
 │   ├── db.ts                   # SQLite (WAL) persistence & backups
 │   └── weatherService.ts       # Open-Meteo weather & AQI advisory engine
