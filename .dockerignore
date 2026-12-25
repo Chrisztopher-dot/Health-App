@@ -1,0 +1,29 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+tsconfig.tsbuildinfo
+coverage
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & backups
+server/data/*.sqlite*
+server/data/backups/
+*.sqlite
+*.sqlite3
+*.db
+
+# Git, CI, IDE & logs
+.git
+.github
+.gitignore
+.vscode
+.idea
+.DS_Store
+logs
+*.log
+npm-debug.log*

@@ -345,6 +345,19 @@ export class HealthDatabaseService {
   }
 
   /**
+   * Lightweight database connectivity check for /api/health-check
+   */
+  public static ping(): { status: 'ok' | 'error'; journalMode?: string } {
+    try {
+      db.prepare('SELECT 1').get();
+      const journalMode = db.pragma('journal_mode', { simple: true }) as string | undefined;
+      return { status: 'ok', journalMode };
+    } catch {
+      return { status: 'error' };
+    }
+  }
+
+  /**
    * Search check-ins with SQLite FTS5 for compact, relevant AI Q&A context
    */
   public static searchCheckInsFTS(query: string, limit: number = 15): any[] {

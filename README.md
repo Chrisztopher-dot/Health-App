@@ -14,6 +14,7 @@ A local-first, voice-friendly health and wellness platform built with **React 18
   <img alt="Express" src="https://img.shields.io/badge/Express-5-0f172a?style=flat-square&logo=express&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" />
   <img alt="Gemini AI" src="https://img.shields.io/badge/Gemini_AI-Server--Side_Proxy-4285F4?style=flat-square&logo=google&logoColor=white" />
+  <a href="https://github.com/Chrisztopher-dot/Health-App/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Chrisztopher-dot/Health-App/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Tests" src="https://img.shields.io/badge/Tests-27%2F27_passing-10b981?style=flat-square" />
   <a href="https://myhealthsafe.onrender.com"><img alt="Live on Render" src="https://img.shields.io/badge/Live-Render_HTTPS-46E3B7?style=flat-square&logo=render&logoColor=0f172a" /></a>
 </p>
@@ -64,29 +65,39 @@ A local-first, voice-friendly health and wellness platform built with **React 18
 
 ```mermaid
 flowchart LR
-  subgraph Client["Browser / PWA (React 18 + TypeScript)"]
-    UI["Adaptive UI & Leaflet Map\n(en / es / de / zh)"]
-    Crypto["AES-GCM 256-bit\nLocal Encryption"]
-    SW["Service Worker\n(myhealthsafe-v2)"]
-    QR["Offline QR\nMedical ID"]
+  subgraph Client["React 18 PWA Client (Browser)"]
+    UI["Adaptive UI & Leaflet Map"]
+    Crypto["Web Crypto AES-GCM 256-bit\n(Local Encryption)"]
+    SW["Offline Service Worker\n(myhealthsafe-v2)"]
   end
 
-  subgraph Server["Express 5 API (:3005)"]
-    CORS["Origin-Safe CORS\n& Input Validation"]
-    Gemini["@google/genai Proxy\n(Server-Side Key Only)"]
-    DB["SQLite (WAL)\n& Automated Backups"]
-    Weather["Weather & AQI\nService"]
+  subgraph Hosting["Render HTTPS Hosting (Single Service: dist/ + /api/*)"]
+    Static["Static Assets\n(dist/ built with Vite)"]
+    subgraph API["Express 5 REST API (:3005)"]
+      Guard["CORS, Input Validation\n& AI Rate Limiting"]
+      Health["/api/health-check\n(Status, Uptime & DB Ping)"]
+      GeminiProxy["Google Gemini AI Proxy\n(Server-Side Key Only)"]
+      WeatherSvc["Weather & AQI Service"]
+    end
+    DB[("SQLite (WAL) Database\n& Backup Snapshots")]
+  end
+
+  subgraph External["External Services"]
+    GeminiAPI["Google Gemini API"]
+    OpenMeteo["Open-Meteo Weather & AQI"]
   end
 
   UI --> Crypto
   UI --> SW
-  UI --> QR
-  UI -- "/api/*" --> CORS
-  CORS --> Gemini
-  CORS --> DB
-  CORS --> Weather
-  Weather --> OpenMeteo["Open-Meteo API"]
-  Gemini --> GoogleAI["Google Gemini API"]
+  Static -- "Serves SPA" --> Client
+  UI -- "HTTPS /api/*" --> Guard
+  Guard --> Health
+  Guard --> GeminiProxy
+  Guard --> WeatherSvc
+  Guard --> DB
+  Health -- "SELECT 1" --> DB
+  GeminiProxy -- "REST (API key on server)" --> GeminiAPI
+  WeatherSvc -- "HTTPS" --> OpenMeteo
 ```
 
 ---
@@ -109,13 +120,15 @@ Built and iterated using a production-minded workflow focused on **security**, *
 
 ## 🔐 Security & Privacy
 
+> **What is encrypted where:** In the browser (`localStorage`), your profile, daily check-ins (mood, vitals, symptoms, notes), medication logs, activity logs, reminders, cached happenings, and saved recipes are encrypted at rest with **Web Crypto AES-GCM 256-bit** (plus optional passphrase-encrypted JSON backup exports). When synced or registered with the server, **SQLite** stores structured records (`user_profiles`, `check_ins` + FTS5 index, `reminders`, `activity_logs`, `backup_snapshots`, and `users` with PBKDF2-salted password hashes) as server-side columns/JSON rather than client-side AES-GCM ciphertext.
+
 | Layer | Protection |
 | :--- | :--- |
 | **API Keys** | `GEMINI_API_KEY` stays **strictly server-side** — zero keys in the frontend `dist/` bundle, tracked files, or Git history. |
 | **Deployment** | Live public **HTTPS** via [Render](https://myhealthsafe.onrender.com) (`render.yaml` blueprint, single service serving `dist/` + `/api/*`, healthcheck at `/api/health-check`). |
 | **Local Data** | Sensitive client records are encrypted at rest with **Web Crypto AES-GCM 256-bit** and pre-hydrated before first render. |
 | **Authentication** | Local account protection using **PBKDF2** salted password hashing. |
-| **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production) and validated coordinate/query parameters. |
+| **Network** | Origin-safe **CORS** middleware (localhost/LAN in dev; explicit `ALLOWED_ORIGINS` in production), per-IP **rate limiting** on AI endpoints (`20 req / 15 min`), and validated coordinate/query parameters. |
 | **Repository** | `.env`, `server/data/*.sqlite*`, `server/data/backups/`, and `dist/` are excluded via `.gitignore`. |
 | **Resilience** | React `ErrorBoundary` recovery UI and offline heuristic fallbacks when cloud AI is unconfigured. |
 
@@ -138,6 +151,15 @@ cp .env.example .env
 
 # 3. Start frontend (:5173) + backend (:3005) together
 npm run dev
+```
+
+> **Fastest test without an API key:** Skip creating `.env` completely and just run `npm install && npm run dev` — the app starts immediately in local heuristic fallback mode with all core tracking, analytics, weather, and map features working.
+
+### Run with Docker
+
+```bash
+# Build and start the production container on http://localhost:3005 (persists SQLite via named volume)
+docker compose up --build
 ```
 
 ### Environment Variables
@@ -163,6 +185,7 @@ npm run dev
 | `npm run build` | Type-check (`tsc -b`) and create optimized production build |
 | `npm test` | Run **27 automated checks** (analytics, alerts, Q&A, geolocation, weather, global catalog) |
 | `npm run preview` | Preview production build locally |
+| `docker compose up --build` | Build and run production container (Express serving `dist/` + `/api/*` with SQLite volume) |
 
 ---
 

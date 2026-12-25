@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import fs from 'fs';
@@ -12,6 +12,58 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3005;
+// Trust single reverse proxy hop (e.g., Render) so req.ip reflects the client IP for rate limiting
+app.set('trust proxy', 1);
+
+// Lightweight in-memory fixed-window rate limiter to protect AI endpoints from abuse & runaway API costs
+function createRateLimiter(options: { windowMs: number; max: number; message: string }) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+
+  const cleanup = setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits.entries()) {
+      if (now >= entry.resetAt) hits.delete(key);
+    }
+  }, options.windowMs);
+  cleanup.unref?.();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    let entry = hits.get(key);
+
+    if (!entry || now >= entry.resetAt) {
+      entry = { count: 0, resetAt: now + options.windowMs };
+      hits.set(key, entry);
+    }
+
+    entry.count += 1;
+    const remaining = Math.max(0, options.max - entry.count);
+    const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+
+    res.setHeader('RateLimit-Limit', String(options.max));
+    res.setHeader('RateLimit-Remaining', String(remaining));
+    res.setHeader('RateLimit-Reset', String(retryAfterSeconds));
+
+    if (entry.count > options.max) {
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      res.status(429).json({
+        error: options.message,
+        retryAfterSeconds,
+        fallbackNeeded: true,
+      });
+      return;
+    }
+
+    next();
+  };
+}
+
+const aiRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // max 20 AI requests per IP per window
+  message: 'Too many AI requests from this client. Please wait a few minutes and try again.',
+});
 
 // Middleware: restrict CORS to localhost / local network in dev, or explicit ALLOWED_ORIGINS in production
 const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
@@ -37,18 +89,26 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // 1. Health & Config Status Check
 app.get('/api/health-check', (_req: Request, res: Response) => {
-  res.json({
-    status: 'ok',
+  const dbCheck = HealthDatabaseService.ping();
+  const isHealthy = dbCheck.status === 'ok';
+  const geminiConfigured = GeminiBackendService.isConfigured();
+
+  res.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? 'ok' : 'degraded',
+    uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
-    geminiConfigured: GeminiBackendService.isConfigured(),
-    message: GeminiBackendService.isConfigured()
-      ? 'Gemini Multimodal AI is active and ready!'
-      : 'Server is running in Local Heuristic Fallback mode. Add GEMINI_API_KEY to .env for real-time cloud AI.',
+    database: dbCheck,
+    geminiConfigured,
+    message: !isHealthy
+      ? 'Database connectivity check failed.'
+      : geminiConfigured
+        ? 'Gemini Multimodal AI is active and ready!'
+        : 'Server is running in Local Heuristic Fallback mode. Add GEMINI_API_KEY to .env for real-time cloud AI.',
   });
 });
 
 // 2. Multimodal Food & Video Scan Endpoint
-app.post('/api/scan-food', async (req: Request, res: Response): Promise<void> => {
+app.post('/api/scan-food', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { image, mimeType, hint, profile } = req.body;
 
   if (!image) {
@@ -85,7 +145,7 @@ app.post('/api/scan-food', async (req: Request, res: Response): Promise<void> =>
 });
 
 // 3. Conversational Check-In Endpoint
-app.post('/api/chat-checkin', async (req: Request, res: Response): Promise<void> => {
+app.post('/api/chat-checkin', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { messages, userMessage, profile } = req.body;
 
   if (!userMessage) {
@@ -121,7 +181,7 @@ app.post('/api/chat-checkin', async (req: Request, res: Response): Promise<void>
 });
 
 // 4. Retrospective Health Query Endpoint
-app.post('/api/timeline-query', async (req: Request, res: Response): Promise<void> => {
+app.post('/api/timeline-query', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { question, history, profile } = req.body;
 
   if (!question) {
@@ -169,7 +229,7 @@ app.post('/api/timeline-query', async (req: Request, res: Response): Promise<voi
 });
 
 // 4b. Prescription Pill Bottle Label Scan Endpoint
-app.post('/api/scan-pill-bottle', async (req: Request, res: Response): Promise<void> => {
+app.post('/api/scan-pill-bottle', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { image, mimeType } = req.body;
   if (!image) {
     res.status(400).json({ error: 'Image data is required.' });
@@ -208,7 +268,7 @@ app.get('/api/weather-advisory', async (req: Request, res: Response): Promise<vo
 });
 
 // 5b. AI-Powered Local Outings & Low-Sodium Dining Discovery Endpoint
-app.post('/api/local-events', async (req: Request, res: Response): Promise<void> => {
+app.post('/api/local-events', aiRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { city, country, lat, lon } = req.body || {};
   if (!city || typeof city !== 'string' || !city.trim()) {
     res.status(400).json({ error: 'City name is required.' });
