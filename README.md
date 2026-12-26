@@ -198,9 +198,9 @@ docker compose up --build
 
 ```text
 ├── .github/
-│   ├── workflows/ci.yml        # GitHub Actions CI (Node 20: npm ci, build, test)
+│   ├── workflows/ci.yml        # GitHub Actions CI (Node 22: npm ci, build, test)
 │   └── dependabot.yml          # Weekly grouped npm dependency updates
-├── Dockerfile                  # Multi-stage node:20-alpine image (non-root user)
+├── Dockerfile                  # Multi-stage node:22-alpine image (non-root user)
 ├── docker-compose.yml          # Local container setup with SQLite volume & healthcheck
 ├── render.yaml                 # Render HTTPS blueprint (single service)
 ├── public/                     # PWA manifest, icons & service worker (myhealthsafe-v2)

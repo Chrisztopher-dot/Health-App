@@ -1,5 +1,5 @@
 # Stage 1: Install dependencies and build the Vite frontend (dist/)
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 RUN apk add --no-cache python3 make g++
 
@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Lightweight production runtime running as non-root user
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 ENV NODE_ENV=production
 ENV PORT=3005
