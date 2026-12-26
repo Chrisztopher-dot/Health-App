@@ -140,7 +140,7 @@ Built and iterated using a production-minded workflow focused on **security**, *
 ## 🚀 Quick Start
 
 ### Prerequisites
-- **Node.js** `>= 18` and **npm**
+- **Node.js** `>= 22` and **npm**
 - *(Optional)* **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/) — without it, the app runs seamlessly with local heuristic fallbacks.
 
 ### Setup & Run
