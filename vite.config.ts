@@ -11,10 +11,12 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-charts': ['recharts'],
-            'vendor-icons': ['lucide-react'],
-            'global-happenings-data': ['./src/data/globalHappenings.ts'],
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-charts', test: /node_modules[\\/]recharts/ },
+              { name: 'vendor-icons', test: /node_modules[\\/]lucide-react/ },
+              { name: 'global-happenings-data', test: /src[\\/]data[\\/]globalHappenings\.ts$/ },
+            ],
           },
         },
       },
